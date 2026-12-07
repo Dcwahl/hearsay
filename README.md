@@ -2,8 +2,10 @@
 
 Local, ~$0 real-time pronunciation + tone grading for **Mandarin (`cmn`)** and **Brazilian
 Portuguese (`pt-br`)**. Hold Space, say the phrase, get a phone-by-phone diff, Mandarin tone
-grades and a pitch overlay ~100–200 ms after you let go. An LLM client can optionally
-attach over MCP to read your attempts and push targeted drills. See `SPEC.md` for the design.
+grades and a pitch overlay ~100–200 ms after you let go. v2 adds **lesson decks** (7 card
+types: teach, listen-and-pick, chunk building, shadowing, speaking from memory, blind minimal
+pairs, sandboxed custom widgets) and an in-browser **Coach Bar**: an LLM coach attached over MCP
+builds each round from your results and you never leave the browser. See `SPEC.md` / `SPEC_V2.md`.
 
 ## Run
 
@@ -17,13 +19,32 @@ First start downloads `facebook/wav2vec2-xlsr-53-espeak-cv-ft` (~1.2 GB). Needs 
 (free `edge-tts`, cached in `cache/` after the first fetch).
 
 In the browser: **Calibrate pitch (5s)** once (sets your baseline so tones are judged relative
-to *your* voice), then **R** reference · **hold Space** record · **P** your take ·
-**D** reference → you · **←/→** next drill · **T** random target (pair mode).
+to *your* voice). The sidebar has three modes:
+
+* **Decks** — coach decks (live, `LIVE` badge) and 3 built-in demo decks that work without any LLM:
+  *Padaria Morning* (pt-br, mixed), *Café Counter* (cmn, ear-first), *Meeting Someone* (pt-br,
+  Pimsleur-style recall). Each card shows its own keys; `Enter` advances, `←` goes back, the pills
+  jump anywhere, and a round summary ends each deck.
+* **Phrases** / **Pairs** — the v1 drill lists: **R** reference · **hold Space** record ·
+  **P** your take · **D** reference → you · **←/→** next · **T** random target (pairs).
+
+**/** focuses the Coach Bar; while you type there no hotkey fires, **Esc** hands the keyboard back.
 
 ## Connect an LLM coach (MCP)
 
 `mcp_server.py` is a stateless stdio wrapper over the HTTP API (the server must be running).
-Tools: `get_recent_attempts`, `get_phoneme_weaknesses`, `push_shadowing_drill`, `push_minimal_pair`.
+
+| Tool | |
+|---|---|
+| `push_deck_and_wait(lang, title, cards, coach_intro, style_tag, quick_replies, timeout_s=40)` | show a deck, then long-poll the learner |
+| `wait_for_learner(timeout_s=40)` | keep waiting (call again silently on `still_working`) |
+| `send_coach_message(text, quick_replies, wait=True)` | reply in the Coach Bar without replacing the deck |
+| `get_recent_attempts`, `get_phoneme_weaknesses`, `push_shadowing_drill`, `push_minimal_pair` | v1, unchanged |
+
+The loop: `push_deck_and_wait` → `still_working` (40 s, under the MCP call timeout) →
+`wait_for_learner` … → `deck_completed` (per-card results + your steering chip) or
+`learner_message` (you typed in the Coach Bar) → next deck. Validation errors come back as one
+list naming each card, field and offending text. `CLAUDE.md` is the coach playbook.
 
 Claude Code — already configured for this folder via `.mcp.json`, or globally:
 
@@ -44,14 +65,32 @@ Claude Desktop / `agy` (`mcpServers` block of their config):
 }
 ```
 
-Then e.g. *"look at my last attempts and push me a drill for whatever I'm worst at"* — the
-drill appears in the open browser tab via Server-Sent Events.
+Then type **`start`** once in Claude Code and switch to the browser for the rest of the session.
+
+**Allow the tools once**, or Claude Code asks for permission on every 40-second wait and you're
+back in the terminal: pick "Yes, don't ask again" on the first prompt of each tool, or add this to
+`.claude/settings.local.json` in this folder (the project-local file, not `~/.claude`):
+
+```json
+{ "permissions": { "allow": ["mcp__pronunciation-loop"] } }
+```
 
 ## Verify
 
 ```bash
-.venv/bin/python scripts/verify_pipeline.py     # uses the running server or starts one
+.venv/bin/python scripts/verify_pipeline.py     # v1 gates; uses the running server or starts one
+.venv/bin/python scripts/verify_v2.py           # runs the v1 gates, then the v2 checks (--skip-v1: v2 only)
 ```
+
+`verify_v2.py` (last run — **16/16 pass**, incl. v1 12/12): 3 demo decks load with 0 OOV (33 spoken
+texts) and no unreliable pairs; a 7-card deck with all 7 types is accepted and annotated (一杯 →
+*yì bēi*); 5 bad decks (OOV 嗯, Latin in hanzi, empty text, bad `answer_index`, unknown type) get
+422 with card index + text and nothing stored; `wait(timeout_s=0.3)` → `still_working` in ~300 ms;
+a Coach Bar message wakes the waiting coach in **median 6 ms, p90 10 ms** (15 wakeups); `deck_completed`
+carries per-card results; and the real MCP stdio bridge runs the push → wait → wake loop. All v2
+traffic uses an isolated test channel that never shows up in your browser.
+
+v1 gates:
 
 Last run (Apple Silicon, forward pass on MPS) — **12/12 gates pass**:
 
@@ -102,6 +141,15 @@ Calibrated values (chosen on native TTS, see verify output):
   are heard as intended; 22/32 each clear the pass margin.
 * **Tap `ɾ` in clusters** (*Brasil*, *branco*) is sometimes heard as English `ɹ` on native
   speech (GOP ≈ −1.0 to −1.3, a warning) — kept strict as the spec asks.
+* **Aspiration before *a* isn't graded** (MODEL-LIMIT): native 他 *tā*, 怕 *pà*, 菜 *cài*, 咖 *kā* are
+  heard unaspirated (GOP −2.5 to −7.4), so p/t/k/c/ch/q heard as their unaspirated partner is
+  accepted before *a/ai/ao/an/ang*. Elsewhere (可以, 看书, 请) aspiration is still graded.
+* **T4 after T3 with a voiced/zero initial** (*我要, 你要, 我也*) is often heard as T2 even on native
+  TTS: the pitch rise out of the low half-third carries into 要's window, and the tone contexts
+  don't distinguish onsets (是, 去, 看 after 我 are fine). Fix = onset-aware contexts in
+  `scripts/tune_tones.py`; until then CLAUDE.md tells the coach not to flag it.
+* **Mandarin sentences score lower than Portuguese** on native speech (~65–90 vs ~80–95), mostly
+  the male TTS voice's reduced 我要; demo/coach `pass_score` for cmn is 70.
 * **Tone prototypes are fitted on TTS voices**, not human learners; calibrate pitch first.
   Held-out-*voice* argmax accuracy is ~74% (connected) / ~68% (isolated); the lenient
   `tone_ok` decision is what reaches 91% on the drills.
@@ -118,6 +166,13 @@ Calibrated values (chosen on native TTS, see verify output):
 
 ## Layout (beyond SPEC §3)
 
+* `deck.py` — v2 deck schema: validation, annotation, TTS pre-warm list, compact results for the coach
+* `drills/demo_decks.json` — the 3 built-in demo decks
+* `web/` — `index.html` (markup + styles), `core.js` (mic, playback, scoring, renderers),
+  `practice.js` (Phrases/Pairs), `deck.js` (deck runner, 7 cards, widget bridge, summary),
+  `coach.js` (Coach Bar), `main.js` (keyboard guard, SSE, boot)
+* `recordings/session/coach_state.json` — pushed decks, per-card progress and the coach chat
+  (survives restarts and reloads; delete it to start fresh)
 * `engine/audio.py` — decode / trim / WAV helpers; `engine/score.py` — Engine A+B orchestration
 * `engine/tone_model.json` — fitted tone prototypes (regenerate with `scripts/tune_tones.py`)
 * `recordings/latest/` — every take (`.wav` + full `.json`); `cache/` — TTS, references, reports

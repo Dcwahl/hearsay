@@ -1,0 +1,210 @@
+[
+  {
+    "id": "pt-demo-padaria",
+    "lang": "pt-br",
+    "title": "Padaria Morning — Nasal -ão & Ordering",
+    "style_tag": "Duolingo-Plus Mix",
+    "coach_intro": "Let's tune your ear to pão vs pau first, then order breakfast from memory.",
+    "quick_replies": ["Good pace — continue", "More speaking", "Drill what I missed", "Switch to Pimsleur style"],
+    "cards": [
+      {
+        "type": "teach",
+        "title": "Survival chunks at the counter",
+        "note": "-ão hums through your nose the whole time: lower the soft palate during the 'a' and never close it into a hard 'n'.",
+        "items": [
+          {"speaker": "Atendente", "text": "Bom dia! O que vai ser?", "gloss": "Good morning! What'll it be?"},
+          {"speaker": "Você", "text": "Quero um pão na chapa, por favor.", "gloss": "I'd like a griddled buttered roll, please.", "literal": "want a bread on-the griddle, for favor"},
+          {"speaker": "Atendente", "text": "E para beber?", "gloss": "And to drink?"},
+          {"speaker": "Você", "text": "Um café com leite.", "gloss": "A coffee with milk."}
+        ]
+      },
+      {
+        "type": "listen_pick",
+        "prompt": "Which word did the speaker just say?",
+        "audio_text": "pão",
+        "slow_allowed": true,
+        "choices": [
+          {"label": "pão", "sublabel": "bread · nasal [ɐ̃w̃]"},
+          {"label": "pau", "sublabel": "stick · oral [aw]"}
+        ],
+        "answer_index": 0,
+        "explanation": "The nasal resonance starts right on the 'a' and never closes into an 'n'; 'pau' is a plain oral 'pow'."
+      },
+      {
+        "type": "listen_pick",
+        "prompt": "Fast connected speech: what did the attendant ask?",
+        "audio_text": "O que vai ser?",
+        "slow_allowed": true,
+        "choices": [
+          {"label": "O que vai ser?", "sublabel": "What'll it be?"},
+          {"label": "O que vai beber?", "sublabel": "What will you drink?"},
+          {"label": "O que você quer?", "sublabel": "What do you want?"}
+        ],
+        "answer_index": 0,
+        "explanation": "'O que' runs together into one beat: [u ki]. Brazilian speech glues short function words onto the next word."
+      },
+      {
+        "type": "chunk_build",
+        "coaching_note": "Brazilians soften 'quero' (I want) into 'eu queria' (I'd like) when ordering.",
+        "cue": "I'd like a coffee with milk, please.",
+        "audio_prompt": false,
+        "target_chunks": ["Eu queria", "um café", "com leite,", "por favor."],
+        "distractors": ["sem", "uma"]
+      },
+      {
+        "type": "shadow",
+        "text": "Quero um pão na chapa, por favor.",
+        "gloss": "I'd like a griddled buttered roll, please.",
+        "coaching_note": "Hum through 'pão' and keep 'na chapa' light: [na ˈʃapɐ].",
+        "pass_score": 78
+      },
+      {
+        "type": "minimal_pair",
+        "word_a": "vela", "gloss_a": "candle — teeth on lower lip, buzz",
+        "word_b": "bela", "gloss_b": "beautiful — both lips close",
+        "target": "random",
+        "reps": 2,
+        "coaching_note": "Spanish speakers merge these. For v, rest your top teeth on your lower lip and buzz; for b, pop both lips."
+      },
+      {
+        "type": "speak_from_cue",
+        "partner_line": {"speaker": "Atendente", "text": "Bom dia! O que vai ser?", "gloss": "Good morning! What'll it be?"},
+        "cue": "Order a griddled roll and a coffee with milk.",
+        "hint": "Starts with: Quero um pão…",
+        "target_text": "Quero um pão na chapa e um café com leite.",
+        "pass_score": 75
+      }
+    ]
+  },
+  {
+    "id": "cmn-demo-cafe",
+    "lang": "cmn",
+    "title": "Café Counter — 你好 & Iced Coffee",
+    "style_tag": "Ear-First Mandarin",
+    "coach_intro": "Ears first: hear the tones before you say them, then order an iced coffee from memory.",
+    "quick_replies": ["Good pace — continue", "More tone practice", "Drill what I missed", "Switch to Pimsleur style"],
+    "cards": [
+      {
+        "type": "teach",
+        "title": "Greeting + ordering",
+        "note": "你好: two third tones in a row, so the first one rises (ní hǎo). 一杯: 一 before a first tone becomes yì.",
+        "items": [
+          {"speaker": "店员", "text": "你好！你要什么？", "gloss": "Hi! What would you like?"},
+          {"speaker": "你", "text": "你好，我要一杯冰咖啡。", "gloss": "Hi, I'd like an iced coffee.", "literal": "you good, I want one cup ice coffee"},
+          {"speaker": "店员", "text": "大杯还是小杯？", "gloss": "Large or small?"},
+          {"speaker": "你", "text": "大杯，谢谢。", "gloss": "Large, thanks."}
+        ]
+      },
+      {
+        "type": "listen_pick",
+        "prompt": "Tone ear: which word did you hear?",
+        "audio_text": "买",
+        "slow_allowed": true,
+        "choices": [
+          {"label": "买", "sublabel": "mǎi — buy (low, dipping)"},
+          {"label": "卖", "sublabel": "mài — sell (sharp fall)"}
+        ],
+        "answer_index": 0,
+        "explanation": "Third tone sits low (often creaky) and only rises at the very end; fourth tone starts high and drops fast."
+      },
+      {
+        "type": "chunk_build",
+        "cue": "I'd like a cup of iced coffee.",
+        "audio_prompt": false,
+        "target_chunks": ["我要", "一杯", "冰咖啡"],
+        "distractors": ["两杯", "热"]
+      },
+      {
+        "type": "minimal_pair",
+        "word_a": "去", "gloss_a": "qù — go (palatal q: tongue tip down)",
+        "word_b": "处", "gloss_b": "chù — place (retroflex ch: tip curled up)",
+        "target": "random",
+        "reps": 2,
+        "coaching_note": "q: anchor your tongue tip behind your bottom teeth and smile. ch: curl the tip up behind the ridge, lips relaxed."
+      },
+      {
+        "type": "shadow",
+        "text": "你好，我要一杯冰咖啡。",
+        "gloss": "Hi, I'd like an iced coffee.",
+        "coaching_note": "Rise on 你, stay low on 好 and 我, then a high flat 冰咖啡.",
+        "pass_score": 70
+      },
+      {
+        "type": "speak_from_cue",
+        "partner_line": {"speaker": "店员", "text": "你好！你要什么？", "gloss": "Hi! What would you like?"},
+        "cue": "Say hi and order one iced coffee.",
+        "hint": "Starts with: 你好，我要…",
+        "target_text": "你好，我要一杯冰咖啡。",
+        "pass_score": 70
+      },
+      {
+        "type": "speak_from_cue",
+        "partner_line": {"speaker": "店员", "text": "大杯还是小杯？", "gloss": "Large or small?"},
+        "cue": "Ask for a large one, and say thanks.",
+        "hint": "大 = large · 谢谢 = thanks",
+        "target_text": "大杯，谢谢。",
+        "pass_score": 70
+      }
+    ]
+  },
+  {
+    "id": "pt-demo-pimsleur",
+    "lang": "pt-br",
+    "title": "Meeting Someone — Audio-Recall Chain",
+    "style_tag": "Pimsleur Audio-Recall",
+    "coach_intro": "Eyes off the text: listen, answer from memory, and peek (H) only if you're truly stuck.",
+    "quick_replies": ["Good pace — continue", "Slower, more hints", "Make it harder", "Back to the mixed style"],
+    "cards": [
+      {
+        "type": "listen_pick",
+        "prompt": "Someone stops you on the street. What are they asking?",
+        "audio_text": "Com licença, você fala inglês?",
+        "slow_allowed": true,
+        "choices": [
+          {"label": "Excuse me, do you speak English?"},
+          {"label": "Excuse me, are you English?"},
+          {"label": "Sorry, do you like English?"}
+        ],
+        "answer_index": 0,
+        "explanation": "'fala' = speak(s). 'Com licença' is the polite way to get someone's attention."
+      },
+      {
+        "type": "speak_from_cue",
+        "partner_line": {"speaker": "Pessoa", "text": "Um pouquinho. Você é de onde?", "gloss": "A little bit. Where are you from?"},
+        "cue": "Say you're from the United States.",
+        "hint": "Eu sou dos… (Estados Unidos)",
+        "target_text": "Eu sou dos Estados Unidos.",
+        "pass_score": 72
+      },
+      {
+        "type": "listen_pick",
+        "prompt": "They follow up. What did they ask?",
+        "audio_text": "Que legal! E o que você faz aqui?",
+        "slow_allowed": true,
+        "choices": [
+          {"label": "Cool! And what are you doing here?"},
+          {"label": "Cool! And where do you live here?"},
+          {"label": "Cool! And when did you get here?"}
+        ],
+        "answer_index": 0,
+        "explanation": "'faz' = do. 'Que legal!' is the everyday 'cool!'. Listen for the final -s/-z buzzing into the next vowel."
+      },
+      {
+        "type": "speak_from_cue",
+        "partner_line": {"speaker": "Pessoa", "text": "Que legal! E o que você faz aqui?", "gloss": "Cool! And what are you doing here?"},
+        "cue": "Say you're on vacation.",
+        "hint": "Estou de…",
+        "target_text": "Estou de férias.",
+        "pass_score": 72
+      },
+      {
+        "type": "speak_from_cue",
+        "partner_line": {"speaker": "Pessoa", "text": "Desculpa, você é de onde mesmo?", "gloss": "Sorry, where are you from again?"},
+        "cue": "From memory: tell them again where you're from.",
+        "hint": "Same answer as two cards ago.",
+        "target_text": "Eu sou dos Estados Unidos.",
+        "pass_score": 75
+      }
+    ]
+  }
+]

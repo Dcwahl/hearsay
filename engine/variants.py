@@ -264,6 +264,9 @@ ENGLISH_POST = {"tʃ", "dʒ", "ʃ", "ɹ", "ʒ", "tʃʰ"}
 ASPIRATED = {"p": "ph", "t": "th", "k": "kh", "ts": "tsh", "tɕ": "tɕh", "ts.": "ts.h"}
 ASP_EQUIV = [{"ph", "pʰ"}, {"th", "tʰ"}, {"kh", "kʰ"}, {"tsh", "tsʰ"}, {"tɕh", "tɕʰ"}, {"ts.h"}]
 UNASP_VOICED = [{"p", "b"}, {"t", "d"}, {"k", "ɡ"}, {"ts", "dz"}, {"tɕ", "dʑ"}]
+# aspirated initial -> its own unaspirated (or voiced-label) counterpart; same place of articulation only
+ASP_TO_PLAIN = {"ph": {"p", "b"}, "th": {"t", "d"}, "kh": {"k", "ɡ"}, "tsh": {"ts", "dz"}, "tɕh": {"tɕ", "dʑ"},
+                "ts.h": {"ts."}}
 CMN_DIPHTHONG_IPA = {"ai": ("aɪ",), "ei": ("eɪ",), "ɑu": ("aʊ",), "ou": ("oʊ",)}
 MID = {"o", "ə", "ɤ", "e", "ɛ", "ʌ", "ɘ", "ɜ", "ɯ"}
 APICAL = {"i.", _n("i̪"), "ɨ", "ɯ", "z", "i"}  # "i": MODEL-LIMIT, native 是 is often heard as [s. i]
@@ -308,6 +311,10 @@ class MandarinStandard:
         for eq in UNASP_VOICED:
             if {p, a} <= eq:
                 return True  # Mandarin contrasts aspiration, not voicing; wav2vec2 hears intervocalic b/d/g as voiced
+        if ph.role == "initial" and p in ASP_TO_PLAIN and a in ASP_TO_PLAIN[p]:
+            nxt = phones[i + 1] if i + 1 < len(phones) and phones[i + 1].unit == ph.unit else None
+            if nxt is not None and self._fin(nxt).startswith("a"):
+                return True  # MODEL-LIMIT: native ta (他) / pa (怕) / cai (菜) / ka (咖) are heard unaspirated before a-finals
         if {p, a} <= {"s.", "ʂ"} or {p, a} <= {"ʐ", "ɻ"}:
             return True
         after_palatal = same_syl_prev is not None and same_syl_prev.tok in PALATAL

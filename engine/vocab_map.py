@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 import unicodedata
 from dataclasses import dataclass, field
 
@@ -167,17 +168,21 @@ def _espeak():
     return _backend
 
 
+_espeak_lock = threading.Lock()  # libespeak-ng is one global C state: never call it from two threads
+
+
 def _phonemize_words(words: list[str]) -> list[list[str]]:
     from phonemizer.separator import Separator
 
     sep = Separator(phone=" ", word=" | ", syllable="")
-    be = _espeak()
-    ph = be.phonemize([" ".join(words)], separator=sep, strip=True)[0]
-    chunks = [c.split() for c in ph.split("|")]
-    if len(chunks) == len(words) and all(chunks):
-        return chunks
-    # espeak merged/split something (numbers, clitics): fall back to word-by-word.
-    return [be.phonemize([w], separator=sep, strip=True)[0].replace("|", " ").split() for w in words]
+    with _espeak_lock:
+        be = _espeak()
+        ph = be.phonemize([" ".join(words)], separator=sep, strip=True)[0]
+        chunks = [c.split() for c in ph.split("|")]
+        if len(chunks) == len(words) and all(chunks):
+            return chunks
+        # espeak merged/split something (numbers, clitics): fall back to word-by-word.
+        return [be.phonemize([w], separator=sep, strip=True)[0].replace("|", " ").split() for w in words]
 
 
 def expected_pt_br(text: str, vmap: VocabMap, rules) -> Expected:

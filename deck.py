@@ -1,0 +1,386 @@
+"""v2 lesson decks: schema validation, annotation, TTS pre-warm lists and compact telemetry.
+
+A deck is {lang, title, style_tag, coach_intro, quick_replies, cards: [...]} where every
+card is one of CARD_TYPES (see SPEC_V2.md §3). `validate()` returns a cleaned, annotated
+copy (Mandarin ruby pinyin / surface tones / IPA attached to every target-language
+string) or raises DeckError with one entry per problem, each naming the card index,
+the field and the offending text, so an LLM can fix everything in one retry.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Callable
+
+CARD_TYPES = ("teach", "listen_pick", "chunk_build", "shadow", "speak_from_cue", "minimal_pair", "custom_widget")
+LANGS = ("cmn", "pt-br")
+MAX_CARDS = 20
+MAX_TEXT = 200  # chars per target-language string
+MAX_WIDGET_BYTES = 200_000
+DEFAULT_QUICK_REPLIES = ["Good pace — continue", "More speaking", "Drill what I missed", "Make it harder"]
+DEFAULT_PASS = {"shadow": 78, "speak_from_cue": 75}
+
+_HANZI = re.compile(r"[㐀-鿿豈-﫿]")
+_LATIN_OR_DIGIT = re.compile(r"[A-Za-z0-9０-９]+")
+_DIGIT = re.compile(r"[0-9０-９]")
+_ID = re.compile(r"[^a-zA-Z0-9_-]+")
+
+# Minimal pairs that do not separate reliably even on native TTS (README "Known limitations",
+# re-measured for v2). Pushing them is allowed but the coach gets a warning.
+WEAK_PAIRS = {
+    frozenset(("filho", "filo")): "the model hears native lh [ʎ] as l",
+    frozenset(("avô", "avó")): "isolated o/ɔ merge without context",
+    frozenset(("sê", "sé")): "isolated e/ɛ merge without context",
+    frozenset(("麻", "马")): "isolated T2 vs T3 is unreliable",
+    frozenset(("女", "努")): "native female ü is heard as i/u",
+    frozenset(("帮", "班")): "native female -ng/-n is unreliable",
+    frozenset(("西", "诗")): "native takes are mostly 'ambiguous' (margin < 1)",
+    frozenset(("早", "找")): "native female z is often 'ambiguous'",
+    frozenset(("mão", "mau")): "native female mão is heard as mau",
+    frozenset(("tia", "dia")): "native female takes are 'ambiguous'",
+    frozenset(("caro", "carro")): "native male caro is 'ambiguous'",
+}
+
+
+class DeckError(ValueError):
+    def __init__(self, errors: list[dict]):
+        super().__init__(f"{len(errors)} problem(s) in deck")
+        self.errors = errors
+
+
+def joiner(lang: str) -> str:
+    return "" if lang == "cmn" else " "
+
+
+def other_voice(v: str) -> str:
+    return "male" if v == "female" else "female"
+
+
+def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, list[str]]:
+    """Return (clean annotated deck, warnings). `annotate(lang, text)` must raise on text the
+    acoustic model cannot score (OOV, no words) and return {"ipa", "units"?}."""
+    errors: list[dict] = []
+    warnings: list[str] = []
+
+    def err(i, ctype, field, msg, text=None):
+        e = {"card_index": i, "card_type": ctype, "field": field, "error": msg}
+        if text is not None:
+            e["text"] = text
+        errors.append(e)
+
+    if not isinstance(deck, dict):
+        raise DeckError([{"card_index": None, "field": "deck", "error": "deck must be a JSON object"}])
+    lang = deck.get("lang")
+    if lang not in LANGS:
+        err(None, None, "lang", f"lang must be one of {LANGS}", lang)
+    cards = deck.get("cards")
+    if not isinstance(cards, list) or not cards:
+        err(None, None, "cards", "cards must be a non-empty list")
+        cards = []
+    elif len(cards) > MAX_CARDS:
+        err(None, None, "cards", f"at most {MAX_CARDS} cards per deck (got {len(cards)})")
+    title = _s(deck.get("title")) or "Coach deck"
+    qr = deck.get("quick_replies")
+    if qr is None:
+        qr = DEFAULT_QUICK_REPLIES
+    if not isinstance(qr, list) or not all(isinstance(q, str) and q.strip() for q in qr):
+        err(None, None, "quick_replies", "quick_replies must be a list of short strings")
+        qr = DEFAULT_QUICK_REPLIES
+    if errors and lang not in LANGS:
+        raise DeckError(errors)
+
+    def tl(i, ctype, field, text, required=True):
+        """Validate + annotate one target-language string; returns annotation or None."""
+        if text is None or (isinstance(text, str) and not text.strip()):
+            if required:
+                err(i, ctype, field, "missing or empty target-language text", text)
+            return None
+        if not isinstance(text, str):
+            err(i, ctype, field, "must be a string", text)
+            return None
+        text = text.strip()
+        if len(text) > MAX_TEXT:
+            err(i, ctype, field, f"too long ({len(text)} chars, max {MAX_TEXT}): keep spoken lines short", text)
+            return None
+        if lang == "cmn":
+            bad = _LATIN_OR_DIGIT.findall(text)
+            if bad:
+                err(i, ctype, field, f"cmn text must be hanzi + punctuation only (found {bad!r}; write numbers in hanzi, "
+                    "no pinyin or English)", text)
+                return None
+        elif _DIGIT.search(text):
+            err(i, ctype, field, "write numbers as words (digits are not scored)", text)
+            return None
+        try:
+            ann = annotate(lang, text)
+        except Exception as e:  # noqa: BLE001 - OOV / no words / phonemizer failure
+            err(i, ctype, field, f"cannot score this text: {e}", text)
+            return None
+        if not ann.get("ipa"):
+            err(i, ctype, field, "no scorable sounds in this text", text)
+            return None
+        return ann
+
+    out_cards = []
+    for i, raw in enumerate(cards):
+        if not isinstance(raw, dict):
+            err(i, None, "card", "card must be an object")
+            continue
+        ctype = raw.get("type")
+        if ctype not in CARD_TYPES:
+            err(i, ctype, "type", f"type must be one of {CARD_TYPES}", ctype)
+            continue
+        c = dict(raw)
+        c["id"] = _s(raw.get("id")) or f"c{i + 1}"
+        if raw.get("coaching_note") is not None and not isinstance(raw.get("coaching_note"), str):
+            err(i, ctype, "coaching_note", "must be a string")
+        n0 = len(errors)
+
+        if ctype == "teach":
+            items = raw.get("items")
+            if not isinstance(items, list) or not 1 <= len(items) <= 4:
+                err(i, ctype, "items", "teach needs 1-4 items ({speaker?, text, gloss?, literal?})")
+                items = []
+            clean = []
+            for k, it in enumerate(items):
+                if isinstance(it, str):
+                    it = {"text": it}
+                if not isinstance(it, dict):
+                    err(i, ctype, f"items[{k}]", "item must be an object")
+                    continue
+                it = dict(it)
+                it["ann"] = tl(i, ctype, f"items[{k}].text", it.get("text"))
+                it["text"] = _s(it.get("text"))
+                clean.append(it)
+            c["items"] = clean
+            speakers = []
+            for it in clean:  # first speaker gets the learner's chosen voice, the second the other one
+                sp = _s(it.get("speaker"))
+                if sp and sp not in speakers:
+                    speakers.append(sp)
+            for it in clean:
+                sp = _s(it.get("speaker"))
+                it["voice_role"] = "partner" if sp and speakers.index(sp) % 2 == 1 else "main"
+
+        elif ctype == "listen_pick":
+            c["ann"] = tl(i, ctype, "audio_text", raw.get("audio_text"))
+            c["audio_text"] = _s(raw.get("audio_text"))
+            ch = raw.get("choices")
+            if not isinstance(ch, list) or not 2 <= len(ch) <= 4:
+                err(i, ctype, "choices", "listen_pick needs 2-4 choices ({label, sublabel?})")
+                ch = []
+            choices = []
+            for k, x in enumerate(ch):
+                x = {"label": x} if isinstance(x, str) else (dict(x) if isinstance(x, dict) else {})
+                if not _s(x.get("label")):
+                    err(i, ctype, f"choices[{k}].label", "choice needs a non-empty label")
+                choices.append(x)
+            c["choices"] = choices
+            ai = raw.get("answer_index")
+            if ai is None:
+                ai = next((k for k, x in enumerate(choices) if _s(x.get("label")) == c["audio_text"]), None)
+            if not isinstance(ai, int) or isinstance(ai, bool) or not 0 <= ai < len(choices):
+                err(i, ctype, "answer_index", f"answer_index must be an integer 0..{max(0, len(choices) - 1)}", ai)
+            c["answer_index"] = ai
+            c["slow_allowed"] = bool(raw.get("slow_allowed", True))
+            c["prompt"] = _s(raw.get("prompt")) or "Which did you hear?"
+
+        elif ctype == "chunk_build":
+            tc = raw.get("target_chunks")
+            ds = raw.get("distractors") or []
+            if not isinstance(tc, list) or not tc or not all(isinstance(x, str) and x.strip() for x in tc):
+                err(i, ctype, "target_chunks", "target_chunks must be a non-empty list of strings")
+                tc = []
+            if not isinstance(ds, list) or not all(isinstance(x, str) and x.strip() for x in ds):
+                err(i, ctype, "distractors", "distractors must be a list of strings")
+                ds = []
+            tc, ds = [x.strip() for x in tc], [x.strip() for x in ds]
+            if len(tc) + len(ds) > 9:
+                err(i, ctype, "target_chunks", f"at most 9 chunks in the bank incl. distractors (keys 1-9), got {len(tc) + len(ds)}")
+            dup = sorted(set(ds) & set(tc))
+            if dup:
+                err(i, ctype, "distractors", f"distractor identical to a target chunk: {dup}")
+            if not _s(raw.get("cue")):
+                err(i, ctype, "cue", "chunk_build needs a cue (the meaning to assemble, usually English)")
+            c["target_chunks"], c["distractors"] = tc, ds
+            c["sentence"] = joiner(lang).join(tc)
+            c["audio_prompt"] = bool(raw.get("audio_prompt", False))
+            if tc:
+                ann = tl(i, ctype, "target_chunks", c["sentence"])
+                if ann is None:  # point at the offending chunk(s)
+                    for k, x in enumerate(tc):
+                        tl(i, ctype, f"target_chunks[{k}]", x)
+                c["ann"] = ann
+                c["chunk_ann"] = _chunk_units(lang, tc, ds, ann, annotate)
+
+        elif ctype == "shadow":
+            c["ann"] = tl(i, ctype, "text", raw.get("text"))
+            c["text"] = _s(raw.get("text"))
+            c["pass_score"] = _score(raw.get("pass_score"), DEFAULT_PASS["shadow"], i, ctype, err)
+
+        elif ctype == "speak_from_cue":
+            c["ann"] = tl(i, ctype, "target_text", raw.get("target_text"))
+            c["target_text"] = _s(raw.get("target_text"))
+            if not _s(raw.get("cue")):
+                err(i, ctype, "cue", "speak_from_cue needs a cue (what to say, in the learner's language)")
+            pl = raw.get("partner_line")
+            if pl is not None:
+                pl = {"text": pl} if isinstance(pl, str) else (dict(pl) if isinstance(pl, dict) else None)
+                if pl is None:
+                    err(i, ctype, "partner_line", "partner_line must be {text, gloss?, speaker?}")
+                else:
+                    pl["ann"] = tl(i, ctype, "partner_line.text", pl.get("text"))
+                    pl["text"] = _s(pl.get("text"))
+            c["partner_line"] = pl
+            c["pass_score"] = _score(raw.get("pass_score"), DEFAULT_PASS["speak_from_cue"], i, ctype, err)
+
+        elif ctype == "minimal_pair":
+            a, b = _s(raw.get("word_a")), _s(raw.get("word_b"))
+            c["ann_a"] = tl(i, ctype, "word_a", raw.get("word_a"))
+            c["ann_b"] = tl(i, ctype, "word_b", raw.get("word_b"))
+            c["word_a"], c["word_b"] = a, b
+            if a and a == b:
+                err(i, ctype, "word_b", "word_a and word_b must differ", b)
+            tgt = raw.get("target", "random")
+            if tgt not in ("a", "b", "random"):
+                err(i, ctype, "target", "target must be 'a', 'b' or 'random'", tgt)
+            c["target"] = tgt
+            reps = raw.get("reps", 2)
+            if not isinstance(reps, int) or isinstance(reps, bool) or not 1 <= reps <= 5:
+                err(i, ctype, "reps", "reps must be an integer 1-5", reps)
+                reps = 2
+            c["reps"] = reps
+            weak = WEAK_PAIRS.get(frozenset((a, b)))
+            if weak:
+                warnings.append(f"card {i} ({a}/{b}): unreliable pair on native TTS — {weak}; the learner may fail "
+                                "through no fault of their own")
+
+        elif ctype == "custom_widget":
+            html = raw.get("html")
+            if not isinstance(html, str) or not html.strip():
+                err(i, ctype, "html", "custom_widget needs non-empty html")
+            elif len(html.encode()) > MAX_WIDGET_BYTES:
+                err(i, ctype, "html", f"html too large ({len(html.encode())} bytes, max {MAX_WIDGET_BYTES})")
+            h = raw.get("height", 420)
+            if not isinstance(h, int) or isinstance(h, bool) or not 120 <= h <= 1400:
+                err(i, ctype, "height", "height must be an integer 120-1400 (px)", h)
+                h = 420
+            c["height"] = h
+
+        if len(errors) == n0:
+            c["type"] = ctype
+            out_cards.append(c)
+
+    if errors:
+        raise DeckError(errors)
+    clean = {
+        "id": _ID.sub("-", _s(deck.get("id")))[:64].strip("-") or None,
+        "lang": lang, "title": title[:120],
+        "style_tag": (_s(deck.get("style_tag")) or "mixed")[:40],
+        "coach_intro": _s(deck.get("coach_intro")),
+        "quick_replies": [q.strip()[:60] for q in qr][:6],
+        "cards": out_cards,
+    }
+    return clean, warnings
+
+
+def _chunk_units(lang, chunks, distractors, ann, annotate):
+    """Per-chunk ruby for Mandarin, sliced from the *sentence* annotation so tone sandhi is
+    right in context (一杯 -> yì bēi). Distractors are annotated on their own, best-effort."""
+    if lang != "cmn":
+        return None
+    out = {"target": None, "distractors": []}
+    units = (ann or {}).get("units") or []
+    counts = [len(_HANZI.findall(x)) for x in chunks]
+    if units and sum(counts) == len(units):
+        k, tgt = 0, []
+        for n in counts:
+            tgt.append(units[k:k + n])
+            k += n
+        out["target"] = tgt
+    for d in distractors:
+        try:
+            out["distractors"].append(annotate(lang, d).get("units"))
+        except Exception:  # noqa: BLE001 - distractors are never scored
+            out["distractors"].append(None)
+    return out
+
+
+def tts_texts(deck: dict) -> list[tuple[str, str, bool]]:
+    """(text, voice_role, slow) for every line the browser will play, in card order."""
+    out = []
+    for c in deck["cards"]:
+        t = c["type"]
+        if t == "teach":
+            out += [(it["text"], it.get("voice_role", "main"), False) for it in c["items"]]
+        elif t == "listen_pick":
+            out.append((c["audio_text"], "main", False))
+            if c.get("slow_allowed"):
+                out.append((c["audio_text"], "main", True))
+        elif t == "chunk_build":
+            out.append((c["sentence"], "main", False))
+        elif t == "shadow":
+            out.append((c["text"], "main", False))
+        elif t == "speak_from_cue":
+            if c.get("partner_line"):
+                out.append((c["partner_line"]["text"], "partner", False))
+            out.append((c["target_text"], "main", False))
+        elif t == "minimal_pair":
+            out += [(c["word_a"], "main", False), (c["word_b"], "main", False)]
+    seen, uniq = set(), []
+    for x in out:
+        if x not in seen:
+            seen.add(x)
+            uniq.append(x)
+    return uniq
+
+
+def card_text(c: dict) -> str:
+    t = c["type"]
+    return {"teach": lambda: " / ".join(it["text"] for it in c["items"]), "listen_pick": lambda: c["audio_text"],
+            "chunk_build": lambda: c["sentence"], "shadow": lambda: c["text"], "speak_from_cue": lambda: c["target_text"],
+            "minimal_pair": lambda: f"{c['word_a']} / {c['word_b']}",
+            "custom_widget": lambda: c.get("title") or "custom widget"}[t]()
+
+
+_KEEP = ("correct", "chosen_index", "replays", "correct_first_try", "wrong_checks", "n_takes", "first_score", "best_score",
+         "pass_score", "peeked", "hint_used", "flagged", "tone_misses", "passes", "attempts", "reps", "verdicts",
+         "test_takes", "summary", "skipped")
+
+
+def compact_results(deck: dict, progress: dict) -> list[dict]:
+    """One short row per card for the LLM: what it was, how it went."""
+    res = (progress or {}).get("results", {})
+    rows = []
+    for i, c in enumerate(deck["cards"]):
+        r = res.get(str(i))
+        row = {"i": i, "type": c["type"], "text": card_text(c)}
+        if not r:
+            row["status"] = "not_reached"
+        else:
+            row["status"] = r.get("status")
+            o = r.get("outcome") or {}
+            row.update({k: o[k] for k in _KEEP if k in o and o[k] not in (None, [], {})})
+        rows.append(row)
+    return rows
+
+
+def progress_summary(deck: dict, progress: dict) -> dict:
+    res = (progress or {}).get("results", {})
+    done = sum(1 for r in res.values() if r.get("status") in ("passed", "struggled", "skipped"))
+    return {"current_card": min(len(deck["cards"]), (progress or {}).get("current", 0) + 1),
+            "total_cards": len(deck["cards"]), "completed_cards": done,
+            "deck_completed": bool((progress or {}).get("completed"))}
+
+
+def _s(x) -> str:
+    return x.strip() if isinstance(x, str) else ""
+
+
+def _score(v, default, i, ctype, err):
+    if v is None:
+        return default
+    if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0 <= v <= 100:
+        err(i, ctype, "pass_score", "pass_score must be a number 0-100", v)
+        return default
+    return int(v)
