@@ -22,6 +22,7 @@ Writes cache/verify/report.json; exit code 1 if any gate fails.
 from __future__ import annotations
 
 import json
+import os
 import statistics
 import subprocess
 import sys
@@ -33,7 +34,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-BASE = "http://127.0.0.1:8787"
+BASE = os.environ.get("PL_URL", "http://127.0.0.1:8787")
 VOICES = ("female", "male")
 OUT = ROOT / "cache" / "verify"
 results = {"gates": {}, "details": {}}

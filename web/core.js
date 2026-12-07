@@ -93,9 +93,14 @@ async function runTake(h, blob) {
   const t0 = performance.now();
   try {
     const r = await h(blob);
-    if (r && r.timing_ms) status(`Scored in ${Math.round(performance.now() - t0)} ms (model ${r.timing_ms.total} ms)`);
+    const el = $("status");   // keep a message the card set while handling the take (e.g. focus feedback)
+    if (r && r.timing_ms && (!el || el.textContent === "Scoring…")) status(`Scored in ${Math.round(performance.now() - t0)} ms (model ${r.timing_ms.total} ms)`);
   } catch (e) { status("Scoring failed: " + e.message, true); }
-  finally { S.busy = false; }
+  finally {
+    S.busy = false;
+    const f = S.afterScore; S.afterScore = null;   // navigation requested while this take was scoring
+    if (f) f();
+  }
 }
 function bindRec(btn) {
   if (!btn) return;
@@ -211,15 +216,25 @@ function addHistory(label) {
 }
 const fmt = (v, d = 2) => v === null || v === undefined ? "–" : (+v).toFixed(d);
 const scoreClass = (s, pass) => s >= pass ? "ok" : s >= pass - 20 ? "warn" : "err";
+// Tone grading per syllable: "match", "close" (accepted, but the contour leans to another tone:
+// shaky) or "miss". nativeOff: the native reference was off on this syllable too (model blind spot).
+const gradedTones = r => r.lang !== "cmn" ? [] : r.units.filter(u => u.tone_eval && u.tone_eval.status === "ok" && !u.tones_ok.includes(5));
+const nativeOff = u => u.ref_tone !== null && u.ref_tone !== undefined && !u.tones_ok.includes(u.ref_tone);
+const sandhiLow = u => u.citation_tone === 3 && u.tone === 2 && [3, 4].includes(u.tone_eval.detected_tone);
 // Compact take digest for deck telemetry (what the coach reads back).
 function takeDigest(r) {
   const flagged = r.phones.filter(p => p.flag !== "ok").sort((a, b) => a.gop - b.gop).slice(0, 6).map(p => {
     const u = r.units.find(x => x.i === p.unit);
     return `${u ? u.text + ": " : ""}${p.phone}→${p.best_alt} (${p.flag})`;
   });
-  const tone_misses = r.lang !== "cmn" ? [] : r.units.filter(u => u.tone_eval && u.tone_eval.status === "ok" &&
-    !u.tones_ok.includes(5) && !u.tone_eval.tone_ok).map(u => `${u.text} T${u.tones_ok.join("/")}→T${u.tone_eval.detected_tone}`);
-  return { score: r.overall_score, flagged, tone_misses };
+  const g = gradedTones(r), exp = u => `T${u.tones_ok.join("/")}`;
+  const tone_misses = g.filter(u => u.tone_eval.grade === "miss").map(u => sandhiLow(u)
+    ? `${u.text} stayed low (3-3 sandhi: rise it)` : `${u.text} ${exp(u)}→T${u.tone_eval.detected_tone}${nativeOff(u) ? " (native too)" : ""}`);
+  const tone_shaky = g.filter(u => u.tone_eval.grade === "close" && !nativeOff(u)).map(u => `${u.text} ${exp(u)}≈T${u.tone_eval.detected_tone}`);
+  const d = { score: r.overall_score, flagged, tone_misses };
+  if (tone_shaky.length) d.tone_shaky = tone_shaky;
+  if (r.focus) { d.focus_ok = r.focus.ok; if (r.focus.problems.length) d.focus_problems = r.focus.problems; }
+  return d;
 }
 
 function renderShadow(r) {

@@ -10,6 +10,7 @@ the field and the offending text, so an LLM can fix everything in one retry.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Callable
 
 CARD_TYPES = ("teach", "listen_pick", "chunk_build", "shadow", "speak_from_cue", "minimal_pair", "custom_widget")
@@ -217,6 +218,7 @@ def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, li
             c["ann"] = tl(i, ctype, "text", raw.get("text"))
             c["text"] = _s(raw.get("text"))
             c["pass_score"] = _score(raw.get("pass_score"), DEFAULT_PASS["shadow"], i, ctype, err)
+            c["focus"] = _focus(raw.get("focus"), c["ann"], lang, annotate, lambda f, m, t=None: err(i, ctype, f, m, t))
 
         elif ctype == "speak_from_cue":
             c["ann"] = tl(i, ctype, "target_text", raw.get("target_text"))
@@ -233,6 +235,7 @@ def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, li
                     pl["text"] = _s(pl.get("text"))
             c["partner_line"] = pl
             c["pass_score"] = _score(raw.get("pass_score"), DEFAULT_PASS["speak_from_cue"], i, ctype, err)
+            c["focus"] = _focus(raw.get("focus"), c["ann"], lang, annotate, lambda f, m, t=None: err(i, ctype, f, m, t))
 
         elif ctype == "minimal_pair":
             a, b = _s(raw.get("word_a")), _s(raw.get("word_b"))
@@ -282,6 +285,65 @@ def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, li
         "cards": out_cards,
     }
     return clean, warnings
+
+
+def _norm_word(w: str) -> str:
+    w = unicodedata.normalize("NFC", w).lower()
+    return "".join(ch for ch in w if ch.isalnum() or ch == "-")
+
+
+def _focus(raw, ann, lang, annotate, err):
+    """`focus`: a word (pt-br) or one or more characters (cmn) of the spoken text that must be
+    right for the card to pass. Returns {text, units: [unit indices], gate} or None."""
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None
+    if not isinstance(raw, str):
+        err("focus", "focus must be a string: one word / characters from the text", raw)
+        return None
+    if ann is None:
+        return None  # the text itself was rejected; that error is already reported
+    raw = raw.strip()
+    try:
+        want = [_norm_word(w["text"]) for w in annotate(lang, raw).get("words", [])]
+    except Exception as e:  # noqa: BLE001
+        err("focus", f"cannot score the focus text: {e}", raw)
+        return None
+    words = ann.get("words") or []
+    have = [_norm_word(w["text"]) for w in words]
+    hits = [k for k in range(len(have) - len(want) + 1) if want and have[k:k + len(want)] == want]
+    if not hits:
+        err("focus", "focus must appear in the spoken text exactly (a whole word for pt-br, characters for cmn)", raw)
+        return None
+    units = sorted({words[k + j]["i"] for k in hits for j in range(len(want))})
+    return {"text": raw, "units": units, "gate": True}
+
+
+def focus_eval(res: dict, focus: dict | None) -> dict | None:
+    """Did this take get the card's focus sound right? A focus unit fails on any phone flagged
+    'err' (GOP < -2.5) or, for Mandarin, a clear tone miss. Same rule for learner and native audio."""
+    if not focus or not res.get("phones"):
+        return None
+    problems, seen = [], 0
+    for u in res.get("units", []):
+        if u["i"] not in focus["units"]:
+            continue
+        seen += 1
+        for k in u.get("phones", []):
+            p = res["phones"][k]
+            if p["flag"] == "err":
+                problems.append(f"{u['text']}: {p['phone']}→{p['best_alt']}")
+        te = u.get("tone_eval") or {}
+        if te.get("status") == "ok" and 5 not in u.get("tones_ok", [5]) and te.get("grade") == "miss":
+            problems.append(f"{u['text']}: T{'/'.join(map(str, u['tones_ok']))}→T{te.get('detected_tone')}")
+    if not seen:
+        return None
+    return {"text": focus["text"], "ok": not problems, "gate": bool(focus.get("gate", True)), "problems": problems}
+
+
+def focus_cards(deck: dict) -> list[tuple[int, str]]:
+    """(card index, spoken text) for every card with a focus."""
+    return [(i, c["text"] if c["type"] == "shadow" else c["target_text"])
+            for i, c in enumerate(deck["cards"]) if c.get("focus")]
 
 
 def _chunk_units(lang, chunks, distractors, ann, annotate):
@@ -344,8 +406,10 @@ def card_text(c: dict) -> str:
 
 
 _KEEP = ("correct", "chosen_index", "replays", "correct_first_try", "wrong_checks", "n_takes", "first_score", "best_score",
-         "pass_score", "peeked", "hint_used", "flagged", "tone_misses", "passes", "attempts", "reps", "verdicts",
-         "test_takes", "summary", "skipped")
+         "pass_score", "peeked", "hint_used", "flagged", "tone_misses", "tone_shaky", "focus", "passes", "attempts", "reps",
+         "verdicts", "test_takes", "summary", "skipped")
+_LIVE_KEEP = ("correct", "chosen_index", "wrong_checks", "solved", "n_takes", "best_score", "pass_score", "peeked",
+              "hint_used", "focus", "passes", "attempts", "reps", "last_take", "summary")
 
 
 def compact_results(deck: dict, progress: dict) -> list[dict]:
@@ -365,12 +429,23 @@ def compact_results(deck: dict, progress: dict) -> list[dict]:
     return rows
 
 
+def live_row(deck: dict, i: int, status: str | None, outcome: dict | None) -> dict:
+    """One line of mid-deck telemetry for the waiting coach (what just happened on card i)."""
+    c = deck["cards"][i]
+    o = outcome or {}
+    row = {"i": i, "type": c["type"], "text": card_text(c)[:80], "status": status}
+    row.update({k: o[k] for k in _LIVE_KEEP if k in o and o[k] not in (None, [], {})})
+    return row
+
+
 def progress_summary(deck: dict, progress: dict) -> dict:
-    res = (progress or {}).get("results", {})
+    progress = progress or {}
+    res = progress.get("results", {})
+    n = len(deck["cards"])
     done = sum(1 for r in res.values() if r.get("status") in ("passed", "struggled", "skipped"))
-    return {"current_card": min(len(deck["cards"]), (progress or {}).get("current", 0) + 1),
-            "total_cards": len(deck["cards"]), "completed_cards": done,
-            "deck_completed": bool((progress or {}).get("completed"))}
+    cur = progress.get("current", 0)
+    return {"current_card": min(n, cur + 1), "total_cards": n, "completed_cards": done,
+            "on_summary": cur >= n, "deck_completed": bool(progress.get("completed"))}
 
 
 def _s(x) -> str:

@@ -35,7 +35,11 @@ _JUNK = {"??", "S", "X", "N", "dZ", "tS", 'u"', "s^", "t^", "d^", "ɪ^", "t^ː",
 class Scorer:
     def __init__(self, device: str | None = None, threads: int | None = None):
         from transformers import AutoModelForCTC, AutoProcessor
+        from transformers.utils import logging as hf_logging
 
+        # no "Loading weights" bar: it clutters the server log and its tqdm lock is a
+        # multiprocessing semaphore that outlives a fast exit ("leaked semaphore" warning)
+        hf_logging.disable_progress_bar()
         torch.set_num_threads(threads or int(os.environ.get("PL_THREADS", min(8, os.cpu_count() or 4))))
         self.device = device or os.environ.get("PL_DEVICE") or ("mps" if torch.backends.mps.is_available() else "cpu")
         self.proc = AutoProcessor.from_pretrained(MODEL_NAME)

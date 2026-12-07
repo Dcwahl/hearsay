@@ -219,7 +219,10 @@ class Engine:
                                         iso=len(exp.units) == 1, prev_curve=pc, next_curve=nc, prev_tone=pt)
                 uo.update({"pinyin": u.pinyin, "citation_tone": u.citation_tone, "tone": u.tone,
                            "tones_ok": u.tones_ok, "sandhi": u.sandhi, "rime_start_ms": fr_ms(r),
-                           "curve": pitch.round_curve(curve), "tone_eval": tone})
+                           "curve": pitch.round_curve(curve), "tone_eval": tone,
+                           # what the grader heard on the native reference for this syllable: tells a
+                           # learner wobble apart from a model blind spot (native also off)
+                           "ref_tone": ru.get("detected_tone") if ru else None})
             else:
                 curve = pitch.window_curve(t, st, s_s, e_s) if b_hz else None
                 uo["curve"] = pitch.round_curve(curve)
@@ -299,6 +302,28 @@ class Engine:
         }
         path.write_text(json.dumps(ref, ensure_ascii=False))
         return ref
+
+    async def native_eval(self, lang: str, text: str, voice: str = "female") -> dict:
+        """Full (GOP + tones) analysis of native TTS for `text`, cached. Used to check that a
+        deck card's focus word is actually gradeable before it gates the learner."""
+        info = await self.tts.get(lang, text, voice, False)
+        path = self.refdir / f"{info['key']}.eval.json"
+        if path.exists():
+            return json.loads(path.read_text())
+        vb = await self.tts.voice_baseline(lang, voice)
+        import asyncio
+
+        x = self.tts.load(info["key"])
+        res = await asyncio.to_thread(self.analyze, lang, text, x, {**vb, "source": "tts_voice"}, None)
+        out = {"lang": lang, "text": text, "voice": info["voice"], "overall_score": res["overall_score"],
+               "phones": [{k: p[k] for k in ("phone", "best_alt", "gop", "flag")} for p in res["phones"]],
+               "units": [{k: u.get(k) for k in ("i", "text", "phones", "tones_ok", "tone_eval")} for u in res["units"]]}
+        for u in out["units"]:
+            te = u.get("tone_eval")
+            if te:
+                u["tone_eval"] = {k: te.get(k) for k in ("status", "detected_tone", "grade", "p_ok")}
+        path.write_text(json.dumps(out, ensure_ascii=False))
+        return out
 
     def cached_reference(self, lang: str, text: str, voice: str = "female", slow: bool = False) -> dict | None:
         info = self.tts.cached(lang, text, voice, slow)

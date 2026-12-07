@@ -70,6 +70,12 @@ function listen() {
     Deck.open(deck.id, false);
     status("New round from your coach.");
   });
+  es.addEventListener("deck_completed", ev => {      // reported to the coach (chip, Continue, or the summary timeout)
+    const { deck_id } = JSON.parse(ev.data);
+    Deck.progress[deck_id] = { ...(Deck.progress[deck_id] || { current: 0, results: {} }), completed: true };
+    if (Deck.deck && Deck.deck.id === deck_id) { Deck.renderHead(); Summary.renderCoach(); }
+    Deck.renderList();
+  });
   es.addEventListener("coach_message", ev => Coach.add(JSON.parse(ev.data)));
   es.addEventListener("coach_state", ev => Coach.setState(JSON.parse(ev.data)));
   es.addEventListener("calibration", ev => { const c = JSON.parse(ev.data); S.cal = { baseline_hz: c.baseline_hz, pitch_span_st: c.pitch_span_st }; store.set("cal", S.cal); renderTop(); });

@@ -11,8 +11,9 @@ const Coach = {
   render() {
     const st = this.state, lc = this.lastCoach(), last = this.messages[this.messages.length - 1];
     $("cbDot").className = "cb-dot" + (st.attached ? " on" : "") + (st.waiting ? " wait" : "");
-    $("cbDot").title = st.attached ? (st.waiting ? "coach connected and listening" : "coach connected") : "no coach connected";
-    $("cbWho").textContent = st.attached ? "Coach" : "No coach connected";
+    const paused = !st.attached && this.messages.some(m => m.role === "coach");
+    $("cbDot").title = st.attached ? (st.waiting ? "coach connected and listening" : "coach connected") : paused ? "coach paused" : "no coach connected";
+    $("cbWho").textContent = st.attached ? "Coach" : paused ? "Coach paused · say “resume” in the terminal" : "No coach connected";
     $("cbLatest").textContent = this.notice || (lc ? lc.text : st.attached
       ? "Connected. Type below to steer the next round or ask anything."
       : "Run `claude` in this folder and say “start” for a live coach. Demo decks work without one.");
@@ -34,7 +35,9 @@ const Coach = {
     try {
       const r = await postJSON("/api/session/respond", { kind, message, deck_id: Deck.deck ? Deck.deck.id : null,
         card_index: Deck.view === "card" ? Deck.idx : null });
-      if (!r.coach_attached) this.flash("No coach connected yet: run `claude` in this folder and say “start”. It will read this when it connects.");
+      if (!r.coach_attached) this.flash(this.messages.some(m => m.role === "coach")
+        ? "Coach is paused: say “resume” in the terminal and it will read this."
+        : "No coach connected yet: run `claude` in this folder and say “start”. It will read this when it connects.");
       return r;
     } catch (e) { this.flash("Couldn't reach the server: " + e.message); return null; }
   },

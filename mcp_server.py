@@ -70,10 +70,11 @@ def push_deck_and_wait(lang: str, title: str, cards: list[dict[str, Any]], coach
     """Show a lesson deck (a short round of cards) in the learner's browser, then wait for them.
 
     Returns as soon as the learner finishes the deck ("deck_completed", with per-card results,
-    flagged sounds/tones and their steering message) or types in the Coach Bar mid-deck
-    ("learner_message"); otherwise "still_working" after timeout_s, then call wait_for_learner()
-    again with NO chat output. A rejected deck returns {"error", "detail": {"errors": [...]}}
-    naming each card_index / field / text: fix all of them and push again.
+    flagged sounds/tones and their steering message; reaching the round summary reports it after
+    ~15 s even if they tap nothing) or types in the Coach Bar mid-deck ("learner_message");
+    otherwise "still_working" after timeout_s (with `live` mid-deck telemetry and `idle_s`), then
+    call wait_for_learner() again with NO chat output. A rejected deck returns {"error", "detail":
+    {"errors": [...]}} naming each card_index / field / text: fix all of them and push again.
 
     lang: "cmn" (hanzi only, no pinyin/latin/digits in spoken text) or "pt-br" (no digits).
     title / style_tag / coach_intro: shown in the browser. quick_replies: up to 6 short steering
@@ -86,9 +87,13 @@ def push_deck_and_wait(lang: str, title: str, cards: list[dict[str, Any]], coach
        "answer_index","explanation"?,"slow_allowed"?:true}  ear training, text hidden until answered.
     - {"type":"chunk_build","cue","target_chunks":[...],"distractors"?:[...],"audio_prompt"?:false}
       assemble target-language chunks in order (<= 9 chunks incl. distractors).
-    - {"type":"shadow","text","gloss"?,"pass_score"?:78}  read aloud with full phone/tone diagnostics.
+    - {"type":"shadow","text","gloss"?,"pass_score"?:78,"focus"?}  read aloud with full phone/tone diagnostics.
     - {"type":"speak_from_cue","cue","target_text","hint"?,"partner_line"?:{"text","gloss"?,"speaker"?},
-       "pass_score"?:75}  recall from memory; text hidden until the first take; peeks are reported.
+       "pass_score"?:75,"focus"?}  recall from memory; text hidden until the first take; peeks are reported.
+      focus: one word (pt-br) or character(s) (cmn) of the spoken text that must be right for the
+      card to pass (no error-level phone, no clear tone miss), so a 95 with a broken "pão" doesn't
+      pass. It's checked on native audio at push: if native fails it too, `pushed.warnings` says so
+      and the card falls back to score-only.
     - {"type":"minimal_pair","word_a","gloss_a"?,"word_b","gloss_b"?,"target"?:"random","reps"?:2}
       blind contrast: the scorer must hear the target word, not the other.
     - {"type":"custom_widget","title"?,"height"?:420,"html"}  your own interactive exercise in a
@@ -112,7 +117,9 @@ def push_deck_and_wait(lang: str, title: str, cards: list[dict[str, Any]], coach
 def wait_for_learner(timeout_s: float = WAIT_DEFAULT) -> dict:
     """Long-poll the browser: returns when the learner finishes the current deck
     ("deck_completed") or sends a Coach Bar message ("learner_message"), else "still_working"
-    after timeout_s. On "still_working", call this again immediately and say nothing."""
+    after timeout_s. On "still_working", call this again immediately and say nothing; it carries
+    `live` (the card they're on + what they did since your last check) and `idle_s`. After ~5 min
+    idle its instruction says to send one nudge and stop polling until the user says "resume"."""
     return _wait(timeout_s)
 
 
@@ -136,8 +143,11 @@ def get_recent_attempts(limit: int = 5) -> dict:
     """The learner's most recent takes (newest last), compact: text, overall score, phone
     error rate, flagged phonemes (expected phone -> best competing phone, GOP, hint key;
     GOP <= -1 is a warning, <= -2.5 an error) and Mandarin tone misses (expected vs.
-    detected tone, P(expected)). Minimal-pair takes report verdict (pass / ambiguous /
-    confused) and margin. Takes recorded inside a deck carry deck {id, card, type}."""
+    detected tone, P(expected)). Every graded syllable has grade match | close | miss: "close"
+    (tone_shaky) is accepted but leans toward another tone; native_ok=false means the native
+    reference was off on that syllable too (model blind spot: don't coach it). Minimal-pair takes
+    report verdict (pass / ambiguous / confused) and margin. Takes recorded inside a deck carry
+    deck {id, card, type} and, on focus cards, focus {text, ok, problems}."""
     return _call("GET", "/api/session/latest", params={"limit": limit})
 
 

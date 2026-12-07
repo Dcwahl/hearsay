@@ -41,10 +41,14 @@ to *your* voice). The sidebar has three modes:
 | `send_coach_message(text, quick_replies, wait=True)` | reply in the Coach Bar without replacing the deck |
 | `get_recent_attempts`, `get_phoneme_weaknesses`, `push_shadowing_drill`, `push_minimal_pair` | v1, unchanged |
 
-The loop: `push_deck_and_wait` → `still_working` (40 s, under the MCP call timeout) →
-`wait_for_learner` … → `deck_completed` (per-card results + your steering chip) or
-`learner_message` (you typed in the Coach Bar) → next deck. Validation errors come back as one
-list naming each card, field and offending text. `CLAUDE.md` is the coach playbook.
+The loop: `push_deck_and_wait` → `still_working` (40 s, under the MCP call timeout; carries what
+you did since the coach last checked and how long you've been idle) → `wait_for_learner` … →
+`deck_completed` (per-card results + your steering chip; reaching the round summary reports it after
+~15 s even if you tap nothing) or `learner_message` (you typed in the Coach Bar) → next deck. After
+~5 idle minutes the coach posts one nudge and pauses until you say *resume* in the terminal.
+Validation errors come back as one list naming each card, field and offending text. A speaking card
+can name a `focus` word that must be right for the card to pass (checked against native audio when
+the deck is pushed). `CLAUDE.md` is the coach playbook.
 
 Claude Code — already configured for this folder via `.mcp.json`, or globally:
 
@@ -80,7 +84,19 @@ back in the terminal: pick "Yes, don't ask again" on the first prompt of each to
 ```bash
 .venv/bin/python scripts/verify_pipeline.py     # v1 gates; uses the running server or starts one
 .venv/bin/python scripts/verify_v2.py           # runs the v1 gates, then the v2 checks (--skip-v1: v2 only)
+.venv/bin/python scripts/verify_v3.py           # runs v1 + v2, then the v3 checks (--skip-v2: v3 only)
 ```
+
+`PL_URL=http://127.0.0.1:8788` points any of them at another server instance.
+
+`verify_v3.py` (coach-loop fixes, **22/22 pass**): a `focus` word resolves to its units and is
+checked on native audio (*pão* in a sentence: gated; *Não* on the female voice fails natively, so it
+isn't enforced and the coach is warned); native audio of “Quero um **pau** com manteiga” read
+against the *pão* sentence scores **96** overall but fails its focus; every graded syllable reports
+`match / close / miss` plus whether the native reference got it; late or reordered card events never
+move progress backwards; an ignored round summary reports the deck after the grace period, a chip
+rides along with it or follows as a message, *Play again* cancels it; `still_working` carries live
+telemetry and idle time, and after 5 idle minutes tells the coach to nudge once and stop.
 
 `verify_v2.py` (last run — **16/16 pass**, incl. v1 12/12): 3 demo decks load with 0 OOV (33 spoken
 texts) and no unreliable pairs; a 7-card deck with all 7 types is accepted and annotated (一杯 →
@@ -150,6 +166,12 @@ Calibrated values (chosen on native TTS, see verify output):
   `scripts/tune_tones.py`; until then CLAUDE.md tells the coach not to flag it.
 * **Mandarin sentences score lower than Portuguese** on native speech (~65–90 vs ~80–95), mostly
   the male TTS voice's reduced 我要; demo/coach `pass_score` for cmn is 70.
+* **-ão after m/n on the female voice** (*não, mão, feijão*, “Não, obrigado.”) is heard as oral
+  [a] on native audio (GOP −2 to −6); *pão* is clean in sentences. A `focus` on such a word is
+  detected at push time and not enforced.
+* **“Close” tones are routine on native audio for some syllables**: 你 in 你好 (heard ~T1,
+  P(T2) ≈ 0.4) and isolated 好 (heard ~T2). They're accepted (`grade: close`) and reported with
+  `native_ok`, so the coach can tell a learner's wobble from the model's.
 * **Tone prototypes are fitted on TTS voices**, not human learners; calibrate pitch first.
   Held-out-*voice* argmax accuracy is ~74% (connected) / ~68% (isolated); the lenient
   `tone_ok` decision is what reaches 91% on the drills.
@@ -162,7 +184,8 @@ Calibrated values (chosen on native TTS, see verify output):
 | `PL_DEVICE` | `mps` if available, else `cpu` | forward pass device (CTC always runs on CPU) |
 | `PL_KEEPWARM_S` | `2` | idle heartbeat; without it the first take after ~20 s idle costs 1–2.5 s |
 | `PL_THREADS` | `min(8, cores)` | torch CPU threads |
-| `PL_URL` | `http://127.0.0.1:8787` | where `mcp_server.py` finds the server |
+| `PL_URL` | `http://127.0.0.1:8787` | where `mcp_server.py` and the verify scripts find the server |
+| `PL_SESSION_FILE` | `recordings/session/coach_state.json` | pushed decks, progress and coach chat |
 
 ## Layout (beyond SPEC §3)
 

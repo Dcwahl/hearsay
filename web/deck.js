@@ -8,7 +8,7 @@ const FINAL = new Set(["passed", "struggled", "skipped"]);
 
 const Deck = {
   demo: [], pushed: [], progress: {}, activeId: null, loaded: false,
-  deck: null, idx: 0, view: "none", cs: null, sumNote: "",
+  deck: null, idx: 0, view: "none", cs: null, sumNote: "", _q: Promise.resolve(),
 
   all() { return [...this.pushed, ...this.demo]; },
   byId(id) { return this.all().find(d => d.id === id) || null; },
@@ -62,8 +62,14 @@ const Deck = {
     else this.show(Math.min(i, n - 1));
     this.renderList();
   },
+  // A take still being scored belongs to the card it was recorded on: navigation waits for it.
+  deferWhileScoring(fn) {
+    if (!S.busy) return false;
+    S.afterScore = fn; status("Scoring… moving on as soon as it's done.");
+    return true;
+  },
   show(i) {
-    if (A.recording || !this.deck) return;
+    if (A.recording || !this.deck || this.deferWhileScoring(() => this.show(i))) return;
     stopPlayback();
     this.unmount();
     this.idx = i; this.view = "card";
@@ -82,32 +88,39 @@ const Deck = {
   go(i) { if (i >= this.deck.cards.length) this.showSummary(); else this.show(i); },
   state() { const cs = this.cs; return !cs ? "locked" : cs.review ? "go" : CARDS[cs.card.type].nextState(cs); },
   next() {
+    if (this.deferWhileScoring(() => this.next())) return;
     const cs = this.cs; if (!cs || A.recording || this.state() === "locked") return;
     if (!cs.review) { const f = CARDS[cs.card.type].finalize(cs); if (f) this.complete(f.status, f.outcome); }
     this.go(this.idx + 1);
   },
   skip() {
+    if (this.deferWhileScoring(() => this.skip())) return;
     const cs = this.cs; if (!cs || A.recording) return;
     if (!cs.review) { const f = CARDS[cs.card.type].finalize(cs); this.complete("skipped", { ...(f ? f.outcome : {}), skipped: true }); }
     this.go(this.idx + 1);
   },
 
   // ---------------------------------------------------------------- telemetry
-  complete(status, outcome) { this.mirror(status, outcome); this.event("complete", { status, outcome }); },
-  attempt(outcome) {
-    if (!this.cs || this.cs.review) return;
-    this.mirror(null, outcome); this.event("attempt", { outcome });
+  complete(status, outcome, cs = this.cs) {
+    if (!cs) return;
+    this.mirror(status, outcome, cs.i); this.event("complete", { status, outcome }, cs.i);
   },
-  mirror(status, outcome) {
-    const k = String(this.idx), res = this.prog().results, prev = res[k];
-    res[k] = { type: this.cs.card.type, status: status || (prev && FINAL.has(prev.status) ? prev.status : "in_progress"), outcome };
+  attempt(outcome, cs = this.cs) {
+    if (!cs || cs.review) return;
+    this.mirror(null, outcome, cs.i); this.event("attempt", { outcome }, cs.i);
+  },
+  mirror(status, outcome, i) {
+    const k = String(i), res = this.prog().results, prev = res[k];
+    res[k] = { type: this.deck.cards[i].type, status: status || (prev && FINAL.has(prev.status) ? prev.status : "in_progress"), outcome };
     this.renderHead(); this.renderList();
   },
-  event(event, extra = {}) {
+  // Card events go out strictly in order (a "complete" for the card just left can never land after
+  // the "view" of the next one).
+  event(event, extra = {}, i = this.idx) {
     if (!this.deck) return;
     const body = { deck_id: this.deck.id, event, ...extra };
-    if (event !== "summary" && event !== "reset") { body.card_index = this.idx; body.card_type = this.cs && this.cs.card.type; }
-    postJSON("/api/deck/card-event", body).catch(() => {});
+    if (event !== "summary" && event !== "reset") { body.card_index = i; body.card_type = this.deck.cards[i] && this.deck.cards[i].type; }
+    this._q = this._q.then(() => postJSON("/api/deck/card-event", body)).catch(() => {});
   },
 
   // ---------------------------------------------------------------- chrome
@@ -195,7 +208,7 @@ const Deck = {
 
   // ---------------------------------------------------------------- summary
   showSummary() {
-    if (A.recording || !this.deck) return;
+    if (A.recording || !this.deck || this.deferWhileScoring(() => this.showSummary())) return;
     stopPlayback(); this.unmount();
     this.view = "summary";
     for (const id of ["coach", "result"]) $(id).classList.add("hidden");
@@ -217,14 +230,32 @@ async function deckScore(cs, blob, text) {
   addHistory(`${text.slice(0, 12)} · ${r.overall_score}`);
   return r;
 }
+// focus: a word/character that must be right for the take to count (gate=false: native audio
+// fails it too, so it's shown but not enforced).
+const focusGate = cs => !!(cs.card.focus && cs.card.focus.gate);
+const takePasses = (cs, t) => t.score >= cs.card.pass_score && (!focusGate(cs) || t.focus_ok !== false);
 function speakingOutcome(cs) {
   const t = cs.takes; if (!t.length) return null;
-  const best = t.reduce((a, b) => (b.score > a.score ? b : a));
-  return { n_takes: t.length, first_score: t[0].score, best_score: best.score, pass_score: cs.card.pass_score,
-    flagged: best.flagged, tone_misses: best.tone_misses };
+  const best = t.reduce((a, b) => (b.score > a.score ? b : a)), last = t[t.length - 1];
+  const o = { n_takes: t.length, first_score: t[0].score, best_score: best.score, pass_score: cs.card.pass_score,
+    passed_take: t.some(x => takePasses(cs, x)), flagged: best.flagged, tone_misses: best.tone_misses, last_take: last };
+  if (best.tone_shaky) o.tone_shaky = best.tone_shaky;
+  if (cs.card.focus) o.focus = { text: cs.card.focus.text, gate: focusGate(cs), ok_takes: t.filter(x => x.focus_ok).length,
+    last_ok: last.focus_ok ?? null, last_problems: last.focus_problems || [] };
+  return o;
 }
 const bestScore = cs => cs.takes.length ? Math.max(...cs.takes.map(t => t.score)) : null;
-function bestChip(cs) { const el = $("best"); if (el) { const b = bestScore(cs); el.textContent = `best ${b ?? "–"}`; } }
+function bestChip(cs) {
+  const el = $("best"); if (el) { const b = bestScore(cs); el.textContent = `best ${b ?? "–"}`; }
+  const f = cs.card.focus, fc = $("focusChip"), last = cs.takes[cs.takes.length - 1];
+  if (!f || !fc || !last || last.focus_ok === undefined) return;
+  fc.className = "chip " + (last.focus_ok ? "okchip" : "errchip");
+  fc.textContent = `focus “${f.text}” ${last.focus_ok ? "✓" : "✗"}`;
+  if (!last.focus_ok && f.gate && last.score >= cs.card.pass_score)
+    status(`${last.score} overall, but “${f.text}” isn't there yet (${(last.focus_problems || []).join(", ")}). This card passes when it is.`, true);
+}
+const focusChip = c => c.focus ? `<span class="chip" id="focusChip" title="${c.focus.gate ? "this card passes only when this word is right"
+  : "the model can't grade this word reliably on this line (native audio fails it too): practise it, but it won't block you"}">focus “${esc(c.focus.text)}”${c.focus.gate ? "" : " · not graded"}</span>` : "";
 const spokenKeys = extra => `${K("R")} reference · ${K("Space")} hold to record · ${K("P")} your take · ${K("D")} reference → you${extra || ""} · ${K("Enter")} next · ${K("←")} back · ${K("/")} message coach`;
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
@@ -273,7 +304,7 @@ const CARDS = {
       const r = await deckScore(cs, blob, it.text);
       cs.tests.push({ text: it.text, score: r.overall_score });
       const el = $("tscore" + k); if (el) { el.textContent = r.overall_score; el.className = "tscore " + scoreClass(r.overall_score, 78); }
-      Deck.attempt(this.outcome(cs));
+      Deck.attempt(this.outcome(cs), cs);
       return r;
     },
     outcome: cs => ({ plays: cs.plays, test_takes: cs.tests.slice(-6) }),
@@ -323,7 +354,7 @@ const CARDS = {
       rv.innerHTML = `<div class="verdictline ${ok ? "ok" : "err"}">${ok ? "✓ Correct" : "✗ Not quite"}</div>
         <div class="rt">${annText(c.audio_text, c.ann, { lang, ipa: true, sandhi: true })}</div>
         ${c.explanation ? `<div class="gloss">${esc(c.explanation)}</div>` : ""}`;
-      if (!cs.review) Deck.complete(ok ? "passed" : "struggled", this.outcome(cs));
+      if (!cs.review) Deck.complete(ok ? "passed" : "struggled", this.outcome(cs), cs);
       Deck.updateNext();
     },
     outcome: cs => ({ correct: cs.answer === cs.card.answer_index, chosen_index: cs.answer, replays: cs.replays, slow_replays: cs.slow }),
@@ -395,13 +426,13 @@ const CARDS = {
         $("rvPlay").onclick = () => this.play(cs);
         status("");
         this.play(cs);
-        if (!cs.review) Deck.complete(cs.wrong ? "struggled" : "passed", this.outcome(cs));
+        if (!cs.review) Deck.complete(cs.wrong ? "struggled" : "passed", this.outcome(cs), cs);
         Deck.updateNext();
       } else {
         cs.wrong++; cs.bad = bad; this.render(cs);
         const el = $("tray"); el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake");
         status(`Not quite: chunk ${bad + 1} is off. Click it or press Backspace to fix.`, true);
-        Deck.attempt(this.outcome(cs));
+        Deck.attempt(this.outcome(cs), cs);
       }
     },
     outcome: cs => ({ correct_first_try: cs.solved && cs.wrong === 0, wrong_checks: cs.wrong, solved: cs.solved }),
@@ -423,7 +454,7 @@ const CARDS = {
       Deck.paint(`<div class="prompt">${annText(c.text, c.ann, { lang })}</div>
         ${c.gloss ? `<div class="gloss">${esc(c.gloss)}</div>` : ""}
         ${c.ann && c.ann.ipa ? `<div class="ipa">/${esc(c.ann.ipa)}/</div>` : ""}${sandhiLine(c.ann)}
-        <div class="chips"><span class="chip">pass ${c.pass_score}</span><span class="chip" id="best">best –</span></div>
+        <div class="chips"><span class="chip">pass ${c.pass_score}</span>${focusChip(c)}<span class="chip" id="best">best –</span></div>
         <div class="controls"><button class="btn" id="refBtn">▶ Reference<kbd>R</kbd></button>${recBtn()}
           <button class="btn" id="mineBtn">▶ Your take<kbd>P</kbd></button><button class="btn" id="bothBtn">⇄ Reference → you<kbd>D</kbd></button></div>`);
       $("refBtn").onclick = () => this.ref(cs); $("mineBtn").onclick = playMine; $("bothBtn").onclick = () => this.both(cs);
@@ -435,11 +466,11 @@ const CARDS = {
     async onTake(cs, blob) {
       const r = await deckScore(cs, blob, cs.card.text);
       cs.takes.push(takeDigest(r)); bestChip(cs);
-      Deck.attempt(speakingOutcome(cs)); Deck.updateNext();
+      Deck.attempt(speakingOutcome(cs), cs); Deck.updateNext();
       return r;
     },
-    nextState: cs => !cs.takes.length ? "locked" : bestScore(cs) >= cs.card.pass_score ? "go" : "soft",
-    finalize(cs) { const o = speakingOutcome(cs); return o && { status: o.best_score >= cs.card.pass_score ? "passed" : "struggled", outcome: o }; },
+    nextState: cs => !cs.takes.length ? "locked" : cs.takes.some(t => takePasses(cs, t)) ? "go" : "soft",
+    finalize(cs) { const o = speakingOutcome(cs); return o && { status: o.passed_take ? "passed" : "struggled", outcome: o }; },
     onKey(cs, e) { return speakKey(this, cs, e); },
   },
 
@@ -456,7 +487,7 @@ const CARDS = {
         <div class="target blurred" id="target"><div class="tgt"><div class="prompt" style="font-size:28px">${annText(c.target_text, c.ann, { lang })}</div>
           ${c.ann && c.ann.ipa ? `<div class="ipa">/${esc(c.ann.ipa)}/</div>` : ""}</div>
           <div class="veil"><span>Hidden until you answer: hold Space and say it from memory${c.hint ? " · H for a hint" : ""}</span></div></div>
-        <div class="chips"><span class="chip">pass ${c.pass_score}</span><span class="chip" id="best">best –</span></div>
+        <div class="chips"><span class="chip">pass ${c.pass_score}</span>${focusChip(c)}<span class="chip" id="best">best –</span></div>
         <div class="controls">${recBtn("● Hold to answer")}
           <button class="btn" id="hintBtn">💡 ${c.hint ? "Hint" : "Show answer"}<kbd>H</kbd></button>
           <button class="btn" id="refBtn" disabled>▶ Reference<kbd>R</kbd></button>
@@ -481,7 +512,7 @@ const CARDS = {
         cs.hint = 2; cs.peeked = true; this.reveal(cs);
         status("Peeked: that's fine, now say it and the coach will know this one needs another pass.");
       }
-      Deck.attempt(this.outcome(cs)); Deck.updateNext();
+      Deck.attempt(this.outcome(cs), cs); Deck.updateNext();
     },
     reveal(cs) {
       cs.revealed = true; $("target").classList.remove("blurred");
@@ -491,15 +522,15 @@ const CARDS = {
       const r = await deckScore(cs, blob, cs.card.target_text);
       cs.takes.push(takeDigest(r)); bestChip(cs);
       if (!cs.revealed) this.reveal(cs);
-      Deck.attempt(this.outcome(cs)); Deck.updateNext();
+      Deck.attempt(this.outcome(cs), cs); Deck.updateNext();
       return r;
     },
     outcome: cs => ({ ...(speakingOutcome(cs) || { n_takes: 0, pass_score: cs.card.pass_score }), hint_used: cs.hint >= 1, peeked: cs.peeked }),
-    nextState: cs => !cs.takes.length ? "locked" : bestScore(cs) >= cs.card.pass_score && !cs.peeked ? "go" : "soft",
+    nextState: cs => !cs.takes.length ? "locked" : cs.takes.some(t => takePasses(cs, t)) && !cs.peeked ? "go" : "soft",
     finalize(cs) {
       if (!cs.takes.length && !cs.hint) return null;
       const o = this.outcome(cs);
-      return { status: (o.best_score ?? 0) >= cs.card.pass_score && !cs.peeked ? "passed" : "struggled", outcome: o };
+      return { status: o.passed_take && !cs.peeked ? "passed" : "struggled", outcome: o };
     },
     onKey(cs, e) {
       const k = e.key.toLowerCase();
@@ -541,7 +572,7 @@ const CARDS = {
       S.last = r;
       renderPairResult(r, c.word_a, c.word_b, `<div class="kv">clear passes <b>${cs.passes} / ${c.reps}</b></div>`);
       addHistory(`${r.intended_text}: ${r.verdict}`);
-      Deck.attempt(this.outcome(cs));
+      Deck.attempt(this.outcome(cs), cs);
       if (r.verdict === "pass" && c.target === "random" && cs.passes < c.reps)
         setTimeout(() => { if (Deck.cs === cs && !A.recording) { cs.target = Math.random() < 0.5 ? "a" : "b"; this.render(cs); status(`New target: “${this.word(cs, cs.target)}”`); } }, 1200);
       else this.render(cs);
@@ -603,7 +634,7 @@ const CARDS = {
       try { s = JSON.parse(JSON.stringify(summary ?? {})); } catch {}
       if (JSON.stringify(s).length > 4000) s = { note: "summary too large; truncated", status: s.status };
       cs.done = true; cs.summary = s;
-      Deck.complete(this.status(cs), { summary: s });
+      Deck.complete(this.status(cs), { summary: s }, cs);
       Deck.updateNext(); status("Widget finished: press Next (or click outside the widget and press Enter).");
     },
     status: cs => ["passed", "struggled"].includes(cs.summary && cs.summary.status) ? cs.summary.status : "passed",
@@ -723,13 +754,17 @@ const Summary = {
       h += `<p>No coach connected: run <code>claude</code> in this folder and say “start” for rounds built around your results.</p>` +
         (others.length ? `<div class="controls">${others.map(o => `<button class="btn" data-open="${esc(o.id)}">Try “${esc(o.title)}” →</button>`).join("")}</div>` : "");
     } else if (st.thinking) h += `<p><span class="cb-think"><span class="spin"></span>Coach is building your next round…</span></p>`;
+    else if (!Deck.prog().completed) h += `<p>Your coach gets this round's results in a few seconds: tap a chip first to steer the next one.</p>`;
     el.innerHTML = h;
     for (const b of el.querySelectorAll("[data-open]")) b.onclick = () => Deck.open(b.dataset.open, false);
   },
+  // The server reports the round ~15 s after the summary appears even if nothing is tapped; a chip
+  // tapped before the coach picks that report up rides along with it, a later one becomes a message.
   async cont(message) {
     const r = await Coach.respond("deck_completed", message || "continue");
     Deck.prog().completed = true;
-    Deck.sumNote = r && r.coach_attached ? `Sent${message ? `: “${esc(message)}”` : ""}.` : "";
+    Deck.sumNote = !r || !r.coach_attached ? "" : r.already_completed ? "Your coach already has this round's results."
+      : `Sent${message ? `: “${esc(message)}”` : ""}.`;
     Deck.renderHead(); Deck.renderList(); this.renderCoach();
   },
   again() {

@@ -26,7 +26,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-BASE = "http://127.0.0.1:8787"
+BASE = os.environ.get("PL_URL", "http://127.0.0.1:8787")
 OUT = ROOT / "cache" / "verify"
 results: dict = {"gates": {}, "details": {}}
 ALL_TYPES = ("teach", "listen_pick", "chunk_build", "shadow", "speak_from_cue", "minimal_pair", "custom_widget")
