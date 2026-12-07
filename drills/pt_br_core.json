@@ -1,0 +1,24 @@
+{
+  "lang": "pt-br",
+  "title": "Português (BR) — core contrasts",
+  "phrases": [
+    {"id": "pt-p1", "text": "Bom dia, tudo bem?", "gloss": "Good morning, how's it going?", "focus": ["dʒ palatalization (dia)", "nasal bom / bem"]},
+    {"id": "pt-p2", "text": "Eu não sei falar português muito bem.", "gloss": "I can't speak Portuguese very well.", "focus": ["nasal ão", "muito [mũjtu]", "coda r"]},
+    {"id": "pt-p3", "text": "O carro do meu avô é caro.", "gloss": "My grandfather's car is expensive.", "focus": ["tap ɾ vs strong R", "closed ô"]},
+    {"id": "pt-p4", "text": "Minha filha bebe vinho branco.", "gloss": "My daughter drinks white wine.", "focus": ["nh ɲ", "lh ʎ", "tap in br-"]},
+    {"id": "pt-p5", "text": "Quero um pão com manteiga, por favor.", "gloss": "I'd like bread with butter, please.", "focus": ["nasal ão / um / com", "tap ɾ"]},
+    {"id": "pt-p6", "text": "A noite está quente no Brasil.", "gloss": "The night is hot in Brazil.", "focus": ["tʃ palatalization (noite, quente)", "coda l → w (Brasil)"]},
+    {"id": "pt-p7", "text": "O rato roeu a roupa do rei de Roma.", "gloss": "The rat gnawed the king of Rome's clothes.", "focus": ["strong R [x]/[h] word-initially"]},
+    {"id": "pt-p8", "text": "Tenho sede, quero um copo de água.", "gloss": "I'm thirsty, I want a glass of water.", "focus": ["nh", "de → [dʒi]", "open ó in copo"]}
+  ],
+  "pairs": [
+    {"id": "pt-m1", "a": {"text": "pão", "gloss": "bread"}, "b": {"text": "pau", "gloss": "stick"}, "contrast": "nasal diphthong [ɐ̃w̃] vs oral [aw]"},
+    {"id": "pt-m2", "a": {"text": "mão", "gloss": "hand"}, "b": {"text": "mau", "gloss": "bad"}, "contrast": "nasal diphthong [ɐ̃w̃] vs oral [aw]"},
+    {"id": "pt-m3", "a": {"text": "casa", "gloss": "house"}, "b": {"text": "caça", "gloss": "hunt"}, "contrast": "voiced intervocalic -s- [z] vs voiceless [s]"},
+    {"id": "pt-m4", "a": {"text": "vela", "gloss": "candle"}, "b": {"text": "bela", "gloss": "beautiful"}, "contrast": "labiodental [v] vs bilabial [b] (Spanish b/v trap)"},
+    {"id": "pt-m5", "a": {"text": "caro", "gloss": "expensive"}, "b": {"text": "carro", "gloss": "car"}, "contrast": "tap [ɾ] vs strong R [x]/[h]"},
+    {"id": "pt-m6", "a": {"text": "vento", "gloss": "wind"}, "b": {"text": "veto", "gloss": "veto"}, "contrast": "nasal [ẽ] vs oral [ɛ]"},
+    {"id": "pt-m7", "a": {"text": "manha", "gloss": "tantrum / trick"}, "b": {"text": "mana", "gloss": "sis"}, "contrast": "palatal [ɲ] vs [n]"},
+    {"id": "pt-m8", "a": {"text": "tia", "gloss": "aunt"}, "b": {"text": "dia", "gloss": "day"}, "contrast": "voiceless [tʃ] vs voiced [dʒ]"}
+  ]
+}

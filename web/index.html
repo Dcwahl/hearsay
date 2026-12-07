@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pronunciation Loop</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a65; --line: #e3e1da;
+  --accent: #2f5bd3; --accent-ink: #ffffff; --ok: #1f8a4c; --warn: #b7791f; --err: #c0392b;
+  --ok-bg: #e5f4ea; --warn-bg: #fbf1dc; --err-bg: #f9e3e0; --ref: #7b8aa8; --you: #2f5bd3;
+  --chip: #f0efe9; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141413; --panel: #1e1e1c; --ink: #ecebe6; --muted: #9b9a94; --line: #34332f;
+    --accent: #7c9cff; --accent-ink: #0d0d0c; --ok: #4cc27f; --warn: #e3b04b; --err: #ef6f61;
+    --ok-bg: #173323; --warn-bg: #3a2f17; --err-bg: #3d1d19; --ref: #8f9bb3; --you: #7c9cff;
+    --chip: #2a2a27; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141413; --panel: #1e1e1c; --ink: #ecebe6; --muted: #9b9a94; --line: #34332f;
+  --accent: #7c9cff; --accent-ink: #0d0d0c; --ok: #4cc27f; --warn: #e3b04b; --err: #ef6f61;
+  --ok-bg: #173323; --warn-bg: #3a2f17; --err-bg: #3d1d19; --ref: #8f9bb3; --you: #7c9cff;
+  --chip: #2a2a27; --shadow: none;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "PingFang SC", "Hiragino Sans GB", sans-serif; }
+button { font: inherit; color: inherit; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 10px 16px;
+  border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+.brand { font-weight: 650; letter-spacing: -.01em; margin-right: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn kbd, .hintkeys kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; padding: 0 4px; margin-left: 6px; color: var(--muted); background: var(--chip); }
+.spacer { flex: 1; }
+.cal { font-size: 13px; color: var(--muted); }
+.meter { width: 90px; height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; }
+.meter > div { height: 100%; width: 0; background: var(--ok); transition: width .05s; }
+.meter > div.hot { background: var(--err); }
+main { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1280px; margin: 0 auto; }
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } aside { max-height: 210px; } }
+aside { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-height: calc(100vh - 100px); box-shadow: var(--shadow); }
+aside h3 { margin: 0; padding: 10px 14px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.item { padding: 8px 14px; cursor: pointer; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: baseline; }
+.item:hover { background: var(--chip); }
+.item.on { background: var(--chip); box-shadow: inset 3px 0 0 var(--accent); }
+.item .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .s { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.badge { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); }
+section.stage { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; box-shadow: var(--shadow); }
+.coach { border-left: 4px solid var(--accent); }
+.coach b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin-bottom: 2px; }
+.hidden { display: none !important; }
+.prompt { font-size: 34px; line-height: 1.35; font-weight: 520; letter-spacing: .01em; word-break: break-word; }
+.prompt ruby rt { font-size: 14px; color: var(--muted); font-weight: 400; letter-spacing: 0; }
+.gloss { color: var(--muted); margin-top: 6px; }
+.ipa { font: 14px ui-monospace, Menlo, monospace; color: var(--muted); margin-top: 8px; word-break: break-word; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { font-size: 12px; background: var(--chip); border-radius: 10px; padding: 2px 9px; color: var(--muted); }
+.sandhi { font-size: 13px; color: var(--warn); margin-top: 6px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+.rec { user-select: none; touch-action: none; min-width: 170px; }
+.rec.live { background: var(--err); border-color: var(--err); color: #fff; }
+.status { font-size: 13px; color: var(--muted); min-height: 20px; }
+.status.error { color: var(--err); }
+.pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.word { border: 2px solid var(--line); border-radius: 12px; padding: 14px; cursor: pointer; text-align: center; position: relative; }
+.word.target { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.word .w { font-size: 38px; font-weight: 560; }
+.word .tag { position: absolute; top: 8px; left: 10px; font-size: 12px; color: var(--muted); }
+.word.target .tag { color: var(--accent); font-weight: 600; }
+.word .play { position: absolute; top: 6px; right: 8px; border: 0; background: transparent; cursor: pointer; color: var(--muted); }
+.scorebar { display: flex; flex-wrap: wrap; gap: 18px; align-items: baseline; }
+.big { font-size: 40px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1; }
+.kv { font-size: 13px; color: var(--muted); }
+.kv b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.units { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.unit { border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 8px 7px; min-width: 52px; text-align: center; }
+.unit.ok { border-color: var(--ok); background: var(--ok-bg); }
+.unit.warn { border-color: var(--warn); background: var(--warn-bg); }
+.unit.err { border-color: var(--err); background: var(--err-bg); }
+.unit .ut { font-size: 22px; font-weight: 560; }
+.unit .py { font-size: 12px; color: var(--muted); }
+.unit .ph { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
+.p { font: 12px ui-monospace, Menlo, monospace; padding: 0 4px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+.p.ok { color: var(--muted); }
+.p.warn { color: var(--warn); border-color: var(--warn); }
+.p.err { color: #fff; background: var(--err); }
+.p.sel { outline: 2px solid var(--accent); }
+.tonebadge { font-size: 11px; margin-top: 3px; }
+.tonebadge.match { color: var(--ok); } .tonebadge.close { color: var(--warn); } .tonebadge.miss { color: var(--err); font-weight: 600; }
+.detail { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--chip); font-size: 14px; }
+.heard { margin-top: 12px; font: 13px ui-monospace, Menlo, monospace; color: var(--muted); word-break: break-word; }
+.heard span { color: var(--ink); }
+svg.pitch { width: 100%; height: auto; margin-top: 14px; display: block; }
+svg.pitch text { fill: var(--muted); font-size: 11px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--you); vertical-align: middle; margin-right: 5px; }
+.legend i.ref { border-top: 2px dashed var(--ref); }
+.tug { position: relative; height: 34px; border-radius: 17px; margin: 16px 0 8px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 25%, transparent), var(--chip) 45%, var(--chip) 55%, color-mix(in srgb, var(--warn) 30%, transparent)); }
+.tug .mid { position: absolute; left: 50%; top: 4px; bottom: 4px; border-left: 1px dashed var(--muted); }
+.tug .knob { position: absolute; top: 3px; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); transform: translateX(-50%);
+  transition: left .5s cubic-bezier(.2,.9,.2,1); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.tuglab { display: flex; justify-content: space-between; font-size: 14px; }
+.verdict { font-size: 22px; font-weight: 650; }
+.verdict.pass { color: var(--ok); } .verdict.ambiguous { color: var(--warn); } .verdict.confused { color: var(--err); }
+.history { display: flex; flex-wrap: wrap; gap: 6px; }
+.history .h { font-size: 12px; background: var(--chip); border-radius: 8px; padding: 3px 8px; font-variant-numeric: tabular-nums; }
+.hintkeys { font-size: 12px; color: var(--muted); }
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); max-width: 520px; width: calc(100% - 32px); padding: 22px; }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+.calsent { font-size: 20px; margin: 12px 0; line-height: 1.5; }
+.progress { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin: 10px 0; }
+.progress > div { height: 100%; width: 0; background: var(--accent); }
+</style>
+</head>
+<body>
+<header class="bar">
+  <span class="brand">Pronunciation Loop</span>
+  <div class="seg" id="langSeg">
+    <button data-v="pt-br">🇧🇷 Português (BR)</button><button data-v="cmn">🇨🇳 中文 (Mandarin)</button>
+  </div>
+  <div class="seg" id="modeSeg">
+    <button data-v="shadow">Shadowing phrases</button><button data-v="pair">Blind minimal pairs</button>
+  </div>
+  <div class="seg" id="voiceSeg"><button data-v="female">Female</button><button data-v="male">Male</button></div>
+  <div class="seg" id="speedSeg"><button data-v="0">Normal 1.0×</button><button data-v="1">Slow 0.75×</button></div>
+  <span class="spacer"></span>
+  <button class="btn" id="calBtn">Calibrate pitch (5s)</button>
+  <span class="cal" id="calInfo">uncalibrated</span>
+  <div class="meter" title="mic level"><div id="meterBar"></div></div>
+</header>
+
+<main>
+  <aside id="list"></aside>
+  <section class="stage">
+    <div class="panel coach hidden" id="coach"><b>Coach</b><span id="coachText"></span></div>
+    <div class="panel" id="card"></div>
+    <div class="panel hidden" id="result"></div>
+    <div class="panel">
+      <div class="hintkeys">
+        <kbd>R</kbd> reference · <kbd>Space</kbd> hold to record · <kbd>P</kbd> your take · <kbd>D</kbd> reference → you ·
+        <kbd>←</kbd><kbd>→</kbd> prev / next <span id="pairKeys" class="hidden">· <kbd>T</kbd> random target</span>
+      </div>
+      <div class="history" id="history" style="margin-top:8px"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="calDlg">
+  <h3 style="margin:0">Pitch calibration</h3>
+  <p class="kv">Read this aloud at your normal, comfortable pitch. It sets your personal baseline so
+    tones are judged relative to <em>your</em> voice (a lone high T1 vs. a low T3 can't be told apart otherwise).</p>
+  <div class="calsent" id="calSent"></div>
+  <div class="progress"><div id="calProg"></div></div>
+  <div class="status" id="calStatus"></div>
+  <div class="controls">
+    <button class="btn primary" id="calStart">Start 5-second recording</button>
+    <button class="btn" id="calClose">Close</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("pl." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("pl." + k, JSON.stringify(v)); } catch {} },
+};
+const CAL_SENT = {
+  "pt-br": "Eu moro numa cidade grande e gosto de caminhar pela manhã, antes do trabalho.",
+  "cmn": "我们今天下午三点在学校门口见面，然后一起去图书馆看书。",
+};
+const S = {
+  lang: store.get("lang", "cmn"), mode: store.get("mode", "shadow"), voice: store.get("voice", "female"),
+  slow: store.get("slow", false), drills: {}, idx: 0, items: [], refs: {}, refAudio: null,
+  take: null, takeUrl: null, cal: store.get("cal", null), target: "a", randomTarget: store.get("random", false),
+  streak: 0, busy: false, history: [], pushed: [], selPhone: null, last: null,
+};
+
+// ------------------------------------------------------------------ audio capture
+const A = { ctx: null, stream: null, node: null, recording: false, chunks: [], pre: [], preLen: 0, sr: 48000,
+  meter: 0, t0: 0, onBlock: null };
+const PREROLL_S = 0.25, MAX_TAKE_S = 12;
+const workletSrc = `class C extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(1024);this.n=0}
+process(i){const c=i[0]&&i[0][0];if(c)for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===this.b.length){this.port.postMessage(this.b.slice(0));this.n=0}}return true}}
+registerProcessor('cap',C);`;
+
+async function openMic() {
+  if (A.ctx) return;
+  A.stream = await navigator.mediaDevices.getUserMedia({ audio: {
+    echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+  A.ctx = new AudioContext();
+  A.sr = A.ctx.sampleRate;
+  await A.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([workletSrc], { type: "application/javascript" })));
+  const src = A.ctx.createMediaStreamSource(A.stream);
+  A.node = new AudioWorkletNode(A.ctx, "cap");
+  const mute = A.ctx.createGain(); mute.gain.value = 0;
+  src.connect(A.node); A.node.connect(mute); mute.connect(A.ctx.destination);
+  A.node.port.onmessage = e => onBlock(e.data);
+  await A.ctx.resume();
+  const label = A.stream.getAudioTracks()[0]?.label || "";
+  if (/airpods|hands-?free|headset|bluetooth/i.test(label)) status(`“${label}” looks like a Bluetooth mic (low quality). Prefer the built-in or a USB mic.`, true);
+}
+function onBlock(buf) {
+  let pk = 0; for (let i = 0; i < buf.length; i++) { const a = Math.abs(buf[i]); if (a > pk) pk = a; }
+  A.meter = Math.max(pk, A.meter * 0.85);
+  const db = A.meter > 0 ? 20 * Math.log10(A.meter) : -60;
+  $("meterBar").style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + "%";
+  $("meterBar").classList.toggle("hot", db > -1);
+  if (A.recording) {
+    A.chunks.push(buf);
+    if ((performance.now() - A.t0) / 1000 > MAX_TAKE_S) stopRec();
+  } else {
+    A.pre.push(buf); A.preLen += buf.length;
+    while (A.preLen - A.pre[0].length > PREROLL_S * A.sr) A.preLen -= A.pre.shift().length;
+  }
+  if (A.onBlock) A.onBlock(buf);
+}
+async function startRec() {
+  if (A.recording || S.busy) return;
+  try { await openMic(); } catch (e) { status("Microphone unavailable: " + e.message, true); return; }
+  stopPlayback();
+  A.chunks = A.pre.slice(); A.pre = []; A.preLen = 0;   // include the pre-roll so onsets aren't clipped
+  A.recording = true; A.t0 = performance.now();
+  $("recBtn").classList.add("live"); $("recBtn").firstChild.textContent = "● Recording… release to score";
+  status("Recording…");
+}
+async function stopRec() {
+  if (!A.recording) return;
+  A.recording = false;
+  $("recBtn").classList.remove("live"); $("recBtn").firstChild.textContent = "● Hold to record";
+  const pcm = concat(A.chunks); A.chunks = [];
+  if (pcm.length < 0.3 * A.sr) { status("Too short: hold Space while you speak.", true); return; }
+  const x16 = await resample(pcm, A.sr, 16000);
+  await submit(encodeWav(x16, 16000));
+}
+function concat(chunks) { const n = chunks.reduce((a, c) => a + c.length, 0); const o = new Float32Array(n); let k = 0; for (const c of chunks) { o.set(c, k); k += c.length; } return o; }
+async function resample(x, from, to) {
+  if (from === to) return x;
+  const oc = new OfflineAudioContext(1, Math.ceil(x.length * to / from), to);
+  const b = oc.createBuffer(1, x.length, from); b.copyToChannel(x, 0);
+  const s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start();
+  return (await oc.startRendering()).getChannelData(0);
+}
+function encodeWav(x, sr) {
+  const buf = new ArrayBuffer(44 + x.length * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + x.length * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, x.length * 2, true);
+  for (let i = 0; i < x.length; i++) { const s = Math.max(-1, Math.min(1, x[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+// ------------------------------------------------------------------ playback
+let player = null;
+function stopPlayback() { if (player) { player.pause(); player = null; } }
+function play(url) {
+  return new Promise(res => { stopPlayback(); if (!url) return res(); player = new Audio(url);
+    player.onended = player.onerror = () => res(); player.play().catch(() => res()); });
+}
+async function playRef(which) {
+  const it = cur(); if (!it) return;
+  const text = S.mode === "pair" ? it[which || S.target].text : it.text;
+  const r = await ensureRef(text); if (r) await play(r.audio_url);
+}
+async function playMine() { if (S.takeUrl) await play(S.takeUrl); else status("No take yet: hold Space and speak."); }
+async function playBoth() { await playRef(); await new Promise(r => setTimeout(r, 250)); await playMine(); }
+
+// ------------------------------------------------------------------ data
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch {} throw new Error(m); }
+  return r.json();
+}
+async function loadDrills() {
+  status("Loading drills…");
+  for (;;) {
+    try { S.drills[S.lang] = await api(`/api/drills?lang=${S.lang}`); break; }
+    catch (e) { status("Waiting for the model server… " + e.message); await new Promise(r => setTimeout(r, 1500)); }
+  }
+  status("");
+  buildItems(); renderList(); select(Math.min(S.idx, S.items.length - 1));
+}
+function buildItems() {
+  const d = S.drills[S.lang];
+  const pushed = S.pushed.filter(p => p.lang === S.lang && p.mode === S.mode).map(p =>
+    S.mode === "shadow" ? { ...p.prompt, id: p.id, pushed: true } : { ...p.prompt, id: p.id, pushed: true, contrast: "coach pick" });
+  S.items = [...pushed.reverse(), ...(S.mode === "shadow" ? d.phrases : d.pairs)];
+}
+const cur = () => S.items[S.idx];
+async function ensureRef(text) {
+  const key = `${S.lang}|${S.voice}|${S.slow}|${text}`;
+  if (S.refs[key]) return S.refs[key];
+  try {
+    const r = await api("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lang: S.lang, text, voice: S.voice, slow: S.slow }) });
+    S.refs[key] = r; return r;
+  } catch (e) { status("Reference audio unavailable (offline?): " + e.message, true); return null; }
+}
+
+// ------------------------------------------------------------------ rendering
+function status(msg, err) { const el = $("status"); if (!el) return; el.textContent = msg || ""; el.classList.toggle("error", !!err); }
+function renderTop() {
+  for (const [seg, val] of [["langSeg", S.lang], ["modeSeg", S.mode], ["voiceSeg", S.voice], ["speedSeg", S.slow ? "1" : "0"]])
+    for (const b of $(seg).children) b.classList.toggle("on", b.dataset.v === val);
+  $("calInfo").textContent = S.cal ? `baseline ${Math.round(S.cal.baseline_hz)} Hz · span ${S.cal.pitch_span_st.toFixed(1)} st` : "uncalibrated";
+  $("pairKeys").classList.toggle("hidden", S.mode !== "pair");
+}
+function renderList() {
+  const title = S.mode === "shadow" ? "Phrases" : "Minimal pairs";
+  $("list").innerHTML = `<h3>${title}</h3>` + S.items.map((it, i) => {
+    const t = S.mode === "shadow" ? esc(it.text) : `${esc(it.a.text)} / ${esc(it.b.text)}`;
+    const best = S.history.filter(h => h.key === itemKey(it)).map(h => h.score);
+    const s = best.length ? `<span class="s">${Math.max(...best)}</span>` : "";
+    return `<div class="item${i === S.idx ? " on" : ""}" data-i="${i}">${it.pushed ? '<span class="badge">coach</span>' : ""}<span class="t">${t}</span>${s}</div>`;
+  }).join("");
+  for (const el of $("list").querySelectorAll(".item")) el.onclick = () => select(+el.dataset.i);
+}
+const itemKey = it => S.mode === "shadow" ? `${S.lang}|${it.text}` : `${S.lang}|${it.a.text}|${it.b.text}`;
+function rubyText(units) {
+  return units.map(u => `<ruby>${esc(u.text)}<rt>${esc(u.pinyin || "")}</rt></ruby>`).join("");
+}
+function renderCard() {
+  const it = cur(); if (!it) { $("card").innerHTML = "<p>No drills.</p>"; return; }
+  const coach = it.coaching_note;
+  $("coach").classList.toggle("hidden", !coach); $("coachText").textContent = coach || "";
+  let html;
+  if (S.mode === "shadow") {
+    const units = it.units;
+    const sandhi = (units || []).filter(u => u.sandhi).map(u => `${u.text}: ${u.sandhi}`);
+    html = `<div class="prompt" lang="${S.lang === "cmn" ? "zh" : "pt"}">${units ? rubyText(units) : esc(it.text)}</div>
+      <div class="gloss">${esc(it.gloss || "")}</div>
+      ${it.ipa ? `<div class="ipa">/${esc(it.ipa)}/</div>` : ""}
+      ${sandhi.length ? `<div class="sandhi">Tone sandhi · ${esc(sandhi.join(" · "))}</div>` : ""}
+      ${it.focus ? `<div class="chips">${it.focus.map(f => `<span class="chip">${esc(f)}</span>`).join("")}</div>` : ""}`;
+  } else {
+    const word = k => { const w = it[k];
+      return `<div class="word${S.target === k ? " target" : ""}" data-k="${k}">
+        <span class="tag">${k.toUpperCase()}${S.target === k ? " · say this" : ""}</span>
+        <button class="play" data-k="${k}" title="play ${k.toUpperCase()}">▶</button>
+        <div class="w" lang="${S.lang === "cmn" ? "zh" : "pt"}">${w.units ? rubyText(w.units) : esc(w.text)}</div>
+        <div class="gloss">${esc(w.gloss || "")}</div>${w.ipa ? `<div class="ipa">/${esc(w.ipa)}/</div>` : ""}</div>`; };
+    html = `<div class="pairs">${word("a")}${word("b")}</div>
+      <div class="chips"><span class="chip">${esc(it.contrast || "")}</span>
+      <span class="chip">${S.randomTarget ? "random target (T)" : "fixed target: click a word"}</span>
+      <span class="chip">streak ${S.streak}</span></div>`;
+  }
+  html += `<div class="controls">
+      <button class="btn" id="refBtn">▶ Reference<kbd>R</kbd></button>
+      <button class="btn primary rec" id="recBtn">● Hold to record<kbd>Space</kbd></button>
+      <button class="btn" id="mineBtn">▶ Your take<kbd>P</kbd></button>
+      <button class="btn" id="bothBtn">⇄ Reference → you<kbd>D</kbd></button>
+    </div><div class="status" id="status"></div>`;
+  $("card").innerHTML = html;
+  $("refBtn").onclick = () => playRef();
+  $("mineBtn").onclick = playMine; $("bothBtn").onclick = playBoth;
+  const rb = $("recBtn");
+  rb.onpointerdown = e => { e.preventDefault(); rb.setPointerCapture(e.pointerId); startRec(); };
+  rb.onpointerup = rb.onpointercancel = () => stopRec();
+  for (const el of $("card").querySelectorAll(".word")) el.onclick = e => {
+    if (e.target.closest(".play")) return;
+    S.randomTarget = false; store.set("random", false); S.target = el.dataset.k; renderCard(); };
+  for (const el of $("card").querySelectorAll(".play")) el.onclick = () => playRef(el.dataset.k);
+}
+function select(i) {
+  if (!S.items.length) { renderCard(); return; }
+  S.idx = (i + S.items.length) % S.items.length;
+  S.take = null; S.takeUrl = null; S.selPhone = null;
+  if (S.mode === "pair") S.target = S.randomTarget ? (Math.random() < 0.5 ? "a" : "b") : (cur().target === "b" ? "b" : "a");
+  renderList(); renderCard(); $("result").classList.add("hidden");
+  const it = cur();
+  (S.mode === "shadow" ? [it.text] : [it.a.text, it.b.text]).forEach(t => ensureRef(t));  // pre-warm
+}
+
+// ------------------------------------------------------------------ submit + results
+async function submit(blob, source = "ui") {
+  const it = cur(); if (!it) return;
+  if (S.takeUrl) URL.revokeObjectURL(S.takeUrl);
+  S.take = blob; S.takeUrl = URL.createObjectURL(blob);
+  const fd = new FormData();
+  fd.append("audio", blob, "take.wav"); fd.append("source", source); fd.append("lang", S.lang); fd.append("voice", S.voice); fd.append("slow", S.slow ? "1" : "0");
+  if (S.cal) { fd.append("baseline_hz", S.cal.baseline_hz); fd.append("pitch_span_st", S.cal.pitch_span_st); }
+  const t0 = performance.now();
+  S.busy = true; status("Scoring…");
+  try {
+    let r;
+    if (S.mode === "shadow") { fd.append("text", it.text); r = await api("/api/score", { method: "POST", body: fd }); renderShadow(r); }
+    else { fd.append("text_a", it.a.text); fd.append("text_b", it.b.text); fd.append("intended", S.target);
+      r = await api("/api/score-pair", { method: "POST", body: fd }); renderPair(r); }
+    S.last = r;
+    const ms = Math.round(performance.now() - t0);
+    const score = S.mode === "shadow" ? r.overall_score : Math.round(100 * r.conf);
+    S.history.push({ key: itemKey(it), score });
+    addHistory(S.mode === "shadow" ? `${it.text.slice(0, 10)} · ${score}` : `${r.intended_text}: ${r.verdict}`);
+    status(`Scored in ${ms} ms (model ${r.timing_ms.total} ms)`);
+    renderList();
+  } catch (e) { status("Scoring failed: " + e.message, true); }
+  finally { S.busy = false; }
+}
+function addHistory(label) {
+  const el = document.createElement("span"); el.className = "h"; el.textContent = label;
+  $("history").prepend(el); while ($("history").children.length > 12) $("history").lastChild.remove();
+}
+const fmt = (v, d = 2) => v === null || v === undefined ? "–" : (+v).toFixed(d);
+function renderShadow(r) {
+  const el = $("result"); el.classList.remove("hidden");
+  const tone = r.lang === "cmn";
+  const units = r.units.map(u => {
+    const ph = (u.phones || []).map(i => r.phones[i]).map(p =>
+      `<span class="p ${p.flag}" data-i="${p.i}" title="GOP ${p.gop}">${esc(p.flag === "ok" ? p.phone : `${p.phone}→${p.best_alt}`)}</span>`).join("");
+    let tb = "";
+    if (tone && u.tone_eval) {
+      const te = u.tone_eval, exp = u.tones_ok.join("/");
+      if (te.status !== "ok") tb = `<div class="tonebadge close">T${exp} · (too short)</div>`;
+      else if (u.tones_ok.includes(5)) tb = `<div class="tonebadge match">T${exp} · neutral ok</div>`;
+      else tb = `<div class="tonebadge ${te.grade}">T${exp} expected · T${te.detected_tone} heard</div>`;
+    }
+    return `<div class="unit ${u.status || "ok"}"><div class="ut">${esc(u.text)}</div>${u.pinyin ? `<div class="py">${esc(u.pinyin)}</div>` : ""}
+      <div class="ph">${ph}</div>${tb}</div>`;
+  }).join("");
+  el.innerHTML = `<div class="scorebar"><div><div class="big">${r.overall_score}</div><div class="kv">overall</div></div>
+      <div class="kv">segmental <b>${r.segmental_score}</b></div>
+      ${tone ? `<div class="kv">tones <b>${r.tone_accuracy === null || r.tone_accuracy === undefined ? "–" : Math.round(100 * r.tone_accuracy) + "%"}</b></div>` : ""}
+      <div class="kv">phone error rate <b>${fmt(r.per)}</b></div><div class="kv">mean GOP <b>${fmt(r.mean_gop)}</b></div>
+      <div class="kv">pitch baseline <b>${r.pitch.baseline_hz ? Math.round(r.pitch.baseline_hz) + " Hz" : "–"}</b> (${esc(r.pitch.baseline_source)})</div></div>
+    <div class="units">${units}</div>
+    <div class="detail hidden" id="detail"></div>
+    ${pitchSvg(r.units, tone)}
+    <div class="legend"><span><i class="ref"></i>reference</span><span><i></i>you</span><span>semitones relative to your baseline</span></div>
+    <div class="heard">expected <span>/${esc(r.expected_ipa)}/</span><br>heard&nbsp;&nbsp;&nbsp; <span>[${esc(r.recognized)}]</span></div>`;
+  for (const p of el.querySelectorAll(".p")) p.onclick = () => showPhone(r, +p.dataset.i, p);
+  const worst = r.phones.filter(p => p.flag !== "ok").sort((a, b) => a.gop - b.gop)[0];
+  if (worst) showPhone(r, worst.i, el.querySelector(`.p[data-i="${worst.i}"]`));
+}
+function showPhone(r, i, node) {
+  const p = r.phones[i]; const d = $("detail"); if (!d) return;
+  for (const x of document.querySelectorAll(".p.sel")) x.classList.remove("sel");
+  node && node.classList.add("sel");
+  d.classList.remove("hidden");
+  const unit = r.units.find(u => u.i === p.unit);
+  d.innerHTML = `<b>${esc(unit ? unit.text : "")}</b> · expected <code>[${esc(p.phone)}]</code>, strongest competitor <code>[${esc(p.best_alt)}]</code>,
+    GOP <b>${p.gop}</b> (${p.flag}) · recognizer heard <code>[${esc(p.heard)}]</code>${p.variant ? ` · accepted variant <code>[${esc(p.variant)}]</code>` : ""}
+    ${p.hint ? `<div style="margin-top:6px">${esc(p.hint)}</div>` : ""}`;
+}
+function pitchSvg(units, tone) {
+  const n = units.length; if (!n) return "";
+  const W = 960, H = 170, pad = 22, bw = (W - 2) / n, lo = -10, hi = 10;
+  const y = v => pad + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * (H - 2 * pad);
+  const path = (c, x0) => c && c.length ? c.map((v, k) => `${k ? "L" : "M"}${(x0 + 8 + k / (c.length - 1) * (bw - 16)).toFixed(1)},${y(v).toFixed(1)}`).join("") : "";
+  let g = `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" stroke-dasharray="2 3"/>`;
+  units.forEach((u, k) => {
+    const x0 = 1 + k * bw;
+    const col = u.status === "err" ? "var(--err)" : u.status === "warn" ? "var(--warn)" : "var(--you)";
+    g += `<rect x="${x0 + 2}" y="4" width="${bw - 4}" height="${H - 8}" rx="8" fill="none" stroke="var(--line)"/>`;
+    if (u.ref_curve) g += `<path d="${path(u.ref_curve, x0)}" fill="none" stroke="var(--ref)" stroke-width="2" stroke-dasharray="5 4"/>`;
+    if (u.curve) g += `<path d="${path(u.curve, x0)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linecap="round"/>`;
+    else g += `<text x="${x0 + bw / 2}" y="${H / 2}" text-anchor="middle">unvoiced</text>`;
+    g += `<text x="${x0 + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(u.text)}</text>`;
+    if (tone && u.tone_eval && u.tone_eval.status === "ok" && !u.tones_ok.includes(5))
+      g += `<text x="${x0 + bw / 2}" y="16" text-anchor="middle">T${u.tones_ok.join("/")}·${u.tone_eval.detected_tone}</text>`;
+  });
+  g += `<text x="4" y="${y(hi - 1)}">+${hi}</text><text x="4" y="${y(lo + 1)}">${lo}</text>`;
+  return `<svg class="pitch" viewBox="0 0 ${W} ${H}" role="img" aria-label="pitch contours">${g}</svg>`;
+}
+function renderPair(r) {
+  const el = $("result"); el.classList.remove("hidden");
+  const it = cur();
+  const pB = r.intended === "a" ? 1 - r.conf : r.conf;     // 0 = clearly A, 1 = clearly B
+  const ok = r.verdict === "pass";
+  if (ok) S.streak++; else S.streak = 0;
+  const label = { pass: "Clear contrast", ambiguous: "Ambiguous", confused: "Confused" }[r.verdict];
+  const msg = { pass: `The machine clearly heard “${r.heard_text}”.`, ambiguous: `Leaned toward “${r.intended_text}”, but too close to call without context.`,
+    confused: `The machine heard “${r.heard_text}” instead of “${r.intended_text}”.` }[r.verdict];
+  const tones = (r.tones || []).map(t => t.posterior ? `${esc(t.syllable)}: ` + Object.entries(t.posterior).map(([k, v]) => `T${k} ${Math.round(100 * v)}%`).join(" · ") : "").join("<br>");
+  el.innerHTML = `<div class="verdict ${r.verdict}">${label}</div><div>${esc(msg)}</div>
+    <div class="tug"><div class="mid"></div><div class="knob" id="knob" style="left:50%"></div></div>
+    <div class="tuglab"><span>A · ${esc(it.a.text)}</span><span>${esc(it.b.text)} · B</span></div>
+    <div class="scorebar" style="margin-top:12px">
+      <div class="kv">margin <b>${fmt(r.margin)}</b> (pass ≥ ${r.pass_margin})</div>
+      <div class="kv">segmental <b>${fmt(r.components.seg_margin)}</b></div>
+      ${r.lang === "cmn" ? `<div class="kv">tone <b>${fmt(r.components.tone_margin)}</b> × ${r.w_tone}</div>` : ""}
+      <div class="kv">streak <b>${S.streak}</b></div></div>
+    ${tones ? `<div class="heard">${tones}</div>` : ""}
+    <div class="heard">heard <span>[${esc(r.recognized)}]</span> · A /${esc(r.candidates.a.ipa)}/ · B /${esc(r.candidates.b.ipa)}/</div>`;
+  requestAnimationFrame(() => { $("knob").style.left = `${6 + 88 * pB}%`; });
+  if (S.randomTarget) setTimeout(() => { if (cur() === it) { S.target = Math.random() < 0.5 ? "a" : "b"; renderCard(); } }, 1200);
+  else renderCard();
+}
+
+// ------------------------------------------------------------------ calibration
+async function calibrate() {
+  $("calSent").textContent = CAL_SENT[S.lang]; $("calStatus").textContent = ""; $("calProg").style.width = "0";
+  $("calDlg").showModal();
+}
+$("calStart").onclick = async () => {
+  try { await openMic(); } catch (e) { $("calStatus").textContent = "Microphone unavailable: " + e.message; return; }
+  const chunks = []; const t0 = performance.now(); const DUR = 5000;
+  $("calStart").disabled = true; $("calStatus").textContent = "Reading… speak now";
+  await new Promise(res => {
+    A.onBlock = b => { chunks.push(b); const f = (performance.now() - t0) / DUR; $("calProg").style.width = Math.min(100, f * 100) + "%"; if (f >= 1) res(); };
+  });
+  A.onBlock = null; $("calStart").disabled = false;
+  const x16 = await resample(concat(chunks), A.sr, 16000);
+  const fd = new FormData(); fd.append("audio", encodeWav(x16, 16000), "cal.wav");
+  try {
+    const r = await api("/api/calibrate", { method: "POST", body: fd });
+    S.cal = { baseline_hz: r.baseline_hz, pitch_span_st: r.pitch_span_st }; store.set("cal", S.cal); renderTop();
+    $("calStatus").textContent = `Baseline ${Math.round(r.baseline_hz)} Hz, comfortable span ${r.pitch_span_st} st (p10 ${Math.round(r.p10_hz)} – p90 ${Math.round(r.p90_hz)} Hz).`;
+  } catch (e) { $("calStatus").textContent = "Calibration failed: " + e.message; }
+};
+$("calClose").onclick = () => $("calDlg").close();
+$("calBtn").onclick = calibrate;
+
+// ------------------------------------------------------------------ wiring
+function setOpt(k, v) {
+  S[k] = v; store.set(k, v); renderTop();
+  if (k === "lang") { S.idx = 0; loadDrills(); }
+  else if (k === "mode") { S.idx = 0; buildItems(); renderList(); select(0); }
+  else select(S.idx);
+}
+$("langSeg").onclick = e => e.target.dataset.v && setOpt("lang", e.target.dataset.v);
+$("modeSeg").onclick = e => e.target.dataset.v && setOpt("mode", e.target.dataset.v);
+$("voiceSeg").onclick = e => e.target.dataset.v && setOpt("voice", e.target.dataset.v);
+$("speedSeg").onclick = e => e.target.dataset.v && setOpt("slow", e.target.dataset.v === "1");
+const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || $("calDlg").open;
+document.addEventListener("keydown", e => {
+  if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) startRec(); }
+  else if (e.repeat) return;
+  else if (e.key === "r" || e.key === "R") playRef();
+  else if (e.key === "p" || e.key === "P") playMine();
+  else if (e.key === "d" || e.key === "D") playBoth();
+  else if (e.key === "ArrowRight") select(S.idx + 1);
+  else if (e.key === "ArrowLeft") select(S.idx - 1);
+  else if ((e.key === "t" || e.key === "T") && S.mode === "pair") { S.randomTarget = !S.randomTarget; store.set("random", S.randomTarget); select(S.idx); }
+});
+document.addEventListener("keyup", e => { if (e.code === "Space" && !typing(e)) { e.preventDefault(); stopRec(); } });
+window.addEventListener("blur", () => stopRec());
+
+function listen() {
+  const es = new EventSource("/api/events");
+  es.addEventListener("drill", ev => {
+    const d = JSON.parse(ev.data);
+    S.pushed.push(d);
+    if (S.lang !== d.lang) { S.lang = d.lang; store.set("lang", d.lang); }
+    S.mode = d.mode; store.set("mode", d.mode); renderTop();
+    const go = () => { buildItems(); renderList(); select(0); status("New drill from your coach."); };
+    if (!S.drills[S.lang]) loadDrills().then(go); else go();
+  });
+  es.addEventListener("calibration", ev => { const c = JSON.parse(ev.data); S.cal = { baseline_hz: c.baseline_hz, pitch_span_st: c.pitch_span_st }; store.set("cal", S.cal); renderTop(); });
+}
+
+// Debug / test hook: score the current reference audio as if it were your take (no mic needed).
+window.plDebugSubmitRef = async (which) => {
+  const it = cur(); const text = S.mode === "pair" ? it[which || S.target].text : it.text;
+  const r = await ensureRef(text); const blob = await (await fetch(r.audio_url)).blob(); await submit(blob, "debug");
+};
+
+renderTop();
+loadDrills();
+fetch("/api/health").then(r => r.json()).then(h => { if (h.calibration && !S.cal) { S.cal = h.calibration; renderTop(); } }).catch(() => {});
+listen();
+</script>
+</body>
+</html>

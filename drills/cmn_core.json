@@ -1,0 +1,24 @@
+{
+  "lang": "cmn",
+  "title": "中文 (Mandarin) — tones & sibilants",
+  "phrases": [
+    {"id": "zh-p1", "text": "你好！", "gloss": "Hello!", "focus": ["3-3 sandhi: nǐ hǎo → ní hǎo"]},
+    {"id": "zh-p2", "text": "我想买水。", "gloss": "I want to buy water.", "focus": ["T3 run sandhi", "x [ɕ] vs sh [ʂ]"]},
+    {"id": "zh-p3", "text": "不是。", "gloss": "No, it isn't.", "focus": ["不 sandhi: bù → bú before T4", "retroflex sh"]},
+    {"id": "zh-p4", "text": "一个人。", "gloss": "One person / alone.", "focus": ["一 sandhi: yī → yí before T4", "retroflex r"]},
+    {"id": "zh-p5", "text": "我很好，谢谢。", "gloss": "I'm fine, thanks.", "focus": ["3-3-3 run", "neutral tone xièxie"]},
+    {"id": "zh-p6", "text": "这是我的书。", "gloss": "This is my book.", "focus": ["zh / sh retroflex", "neutral de"]},
+    {"id": "zh-p7", "text": "他去中国学中文。", "gloss": "He's going to China to study Chinese.", "focus": ["q [tɕʰ] + ü", "zh [ʈʂ]", "x [ɕ] + üe"]},
+    {"id": "zh-p8", "text": "我是美国人。", "gloss": "I'm American.", "focus": ["sh / r retroflex", "half-third T3 (měi)"]}
+  ],
+  "pairs": [
+    {"id": "zh-m1", "a": {"text": "妈", "gloss": "mā — mother"}, "b": {"text": "马", "gloss": "mǎ — horse"}, "contrast": "T1 (high level) vs T3 (low dipping)"},
+    {"id": "zh-m2", "a": {"text": "买", "gloss": "mǎi — buy"}, "b": {"text": "卖", "gloss": "mài — sell"}, "contrast": "T3 vs T4"},
+    {"id": "zh-m3", "a": {"text": "麻", "gloss": "má — numb / hemp"}, "b": {"text": "马", "gloss": "mǎ — horse"}, "contrast": "T2 vs T3"},
+    {"id": "zh-m4", "a": {"text": "西", "gloss": "xī — west"}, "b": {"text": "诗", "gloss": "shī — poem"}, "contrast": "alveolo-palatal [ɕ] vs retroflex [ʂ]"},
+    {"id": "zh-m5", "a": {"text": "去", "gloss": "qù — go"}, "b": {"text": "处", "gloss": "chù — place"}, "contrast": "[tɕʰy] vs [ʈʂʰu]"},
+    {"id": "zh-m6", "a": {"text": "早", "gloss": "zǎo — early"}, "b": {"text": "找", "gloss": "zhǎo — look for"}, "contrast": "dental [ts] vs retroflex [ʈʂ]"},
+    {"id": "zh-m7", "a": {"text": "女", "gloss": "nǚ — woman"}, "b": {"text": "努", "gloss": "nǔ — strive"}, "contrast": "front rounded [y] vs [u]"},
+    {"id": "zh-m8", "a": {"text": "帮", "gloss": "bāng — help"}, "b": {"text": "班", "gloss": "bān — class"}, "contrast": "coda [ŋ] vs [n]"}
+  ]
+}
