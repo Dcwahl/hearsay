@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Paper Press — Living Component Sheet</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* =====================================================================
+     PAPER PRESS DESIGN TOKENS (CANONICAL LIGHT + DARK)
+     ===================================================================== */
+  :root, [data-theme="light"] {
+    --font-ui: "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-cjk: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-mono: Menlo, ui-monospace, SFMono-Regular, monospace;
+
+    /* Surfaces */
+    --bg: #F5F1E6;
+    --surface: #FFFDF8;
+    --surface-sub: #FAF5E8;
+    --chip-bg: #EDE6D6;
+    --track: #E3DAC8;
+
+    /* Ink & Borders */
+    --ink: #1C1917;
+    --muted: #524B42;
+    --border-ink: #1C1917;
+    --border-soft: #CFC5B0;
+    --shadow-ink: #1C1917;
+
+    /* Brand & Semantic Accents */
+    --accent: #F54E00;
+    --accent-hover: #DE4600;
+    --accent-ink: #FFFFFF;
+
+    --cobalt: #2563EB;
+    --cobalt-hover: #1D4ED8;
+    --cobalt-ink: #FFFFFF;
+
+    --ok-fg: #117A43;
+    --ok-bg: #D9F7E4;
+    --ok-tile: #ECFBF1;
+
+    --warn-fg: #F59E0B;
+    --warn-text: #9A5500;
+    --warn-bg: #FFF3B0;
+    --warn-ink: #1C1917;
+
+    --err-fg: #DC2626;
+    --err-bg: #FEE2E2;
+    --err-text: #991B1B;
+
+    /* Geometry & Physics */
+    --bw: 2px;
+    --bw-sm: 1.5px;
+    --r-card: 14px;
+    --r-tile: 11px;
+    --r-btn: 10px;
+    --r-pill: 8px;
+    --r-badge: 7px;
+
+    --shadow-card: 0 5px 0 var(--shadow-ink);
+    --shadow-btn: 0 3px 0 var(--shadow-ink);
+    --shadow-xs: 0 2px 0 var(--shadow-ink);
+    --shadow-warn: 0 3px 0 var(--accent);
+
+    --kbd-bg: rgba(255, 255, 255, 0.22);
+    --kbd-ink: #FFFFFF;
+    --kbd-border: rgba(255, 255, 255, 0.45);
+    --kbd-sec-bg: #EDE6D6;
+    --kbd-sec-ink: #1C1917;
+    --kbd-sec-border: #C9BFA9;
+  }
+
+  [data-theme="dark"] {
+    --bg: #1B1916;
+    --surface: #25221E;
+    --surface-sub: #2E2A24;
+    --chip-bg: #332F28;
+    --track: #3B362E;
+
+    --ink: #F7F2E8;
+    --muted: #B0A698;
+    --border-ink: #574F44;
+    --border-soft: #433D35;
+    --shadow-ink: #0D0C0A;
+
+    --accent: #FF621F;
+    --accent-hover: #FF763B;
+    --accent-ink: #14110E;
+
+    --cobalt: #3B82F6;
+    --cobalt-hover: #60A5FA;
+    --cobalt-ink: #FFFFFF;
+
+    --ok-fg: #4ADE80;
+    --ok-bg: #1A3A29;
+    --ok-tile: #203127;
+
+    --warn-fg: #FBBF24;
+    --warn-text: #FDE047;
+    --warn-bg: #3C3016;
+    --warn-ink: #1C1917;
+
+    --err-fg: #F87171;
+    --err-bg: #3D1C1C;
+    --err-text: #FCA5A5;
+
+    --shadow-card: 0 5px 0 var(--shadow-ink);
+    --shadow-btn: 0 3px 0 var(--shadow-ink);
+    --shadow-xs: 0 2px 0 var(--shadow-ink);
+    --shadow-warn: 0 3px 0 var(--accent);
+
+    --kbd-bg: rgba(20, 17, 14, 0.2);
+    --kbd-ink: #14110E;
+    --kbd-border: rgba(20, 17, 14, 0.36);
+    --kbd-sec-bg: #353029;
+    --kbd-sec-ink: #F7F2E8;
+    --kbd-sec-border: #524A3F;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-weight: 500;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  /* =====================================================================
+     STICKY WORKBENCH BAR
+     ===================================================================== */
+  .wb-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--surface);
+    border-bottom: var(--bw) solid var(--border-ink);
+    padding: 12px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .wb-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--r-badge);
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: var(--bw-sm) solid var(--border-ink);
+    box-shadow: var(--shadow-xs);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-cjk);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .wb-title {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .wb-sub {
+    font-size: 12.5px;
+    color: var(--muted);
+    font-weight: 500;
+    margin-left: 8px;
+  }
+  .wb-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .wb-anchor {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 5px 10px;
+    border-radius: var(--r-badge);
+  }
+  .wb-anchor:hover { color: var(--ink); background: var(--chip-bg); }
+
+  /* =====================================================================
+     CANVAS & SECTIONS
+     ===================================================================== */
+  .sheet {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px 28px 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 44px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 10px;
+    border-bottom: var(--bw-sm) solid var(--border-soft);
+    margin-bottom: 18px;
+  }
+  .section-head h2 {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .section-head p {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  .spec-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .spec-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    padding: 0 2px;
+  }
+  .spec-code {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
+    background: var(--chip-bg);
+    color: var(--ink);
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--border-soft);
+  }
+
+  /* =====================================================================
+     PRIMITIVES: CARDS, BUTTONS, BADGES, INPUTS
+     ===================================================================== */
+  .card {
+    background: var(--surface);
+    border: var(--bw) solid var(--border-ink);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-card);
+    padding: 24px 24px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .kicker {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: var(--r-pill);
+    border: var(--bw-sm) solid var(--border-ink);
+    background: var(--chip-bg);
+    color: var(--ink);
+  }
+  .pill.ok {
+    background: var(--ok-bg);
+    color: var(--ok-fg);
+    border-color: var(--ok-fg);
+  }
+  [data-theme="light"] .pill.ok { border-color: var(--border-ink); }
+  .pill.warn {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border-color: var(--warn-fg);
+  }
+  [data-theme="light"] .pill.warn { border-color: var(--border-ink); }
+  .pill.accent {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: var(--font-ui);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 11px 16px;
+    border-radius: var(--r-btn);
+    border: var(--bw) solid var(--border-ink);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-btn);
+    cursor: pointer;
+    transition: transform 0.06s, box-shadow 0.06s, background 0.1s;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-sub); }
+  .btn:active, .btn.pressed {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--shadow-ink);
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--shadow-ink);
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-cobalt {
+    background: var(--cobalt);
+    color: var(--cobalt-ink);
+    border-color: var(--shadow-ink);
+  }
+  .btn-cobalt:hover {
+    background: var(--cobalt-hover);
+    color: var(--cobalt-ink);
+  }
+  .btn-sm {
+    font-size: 12.5px;
+    padding: 7px 12px;
+    border-radius: var(--r-badge);
+    box-shadow: var(--shadow-xs);
+  }
+  .btn-sm:active {
+    transform: translateY(1.5px);
+    box-shadow: 0 0.5px 0 var(--shadow-ink);
+  }
+  .btn-grow { flex: 1; }
+  .btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .kbd {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--kbd-bg);
+    color: var(--kbd-ink);
+    border: 1px solid var(--kbd-border);
+  }
+  .btn:not(.btn-primary):not(.btn-cobalt) .kbd {
+    background: var(--kbd-sec-bg);
+    color: var(--kbd-sec-ink);
+    border-color: var(--kbd-sec-border);
+  }
+
+  .action-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .coach-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 13px 15px;
+    border-radius: var(--r-btn);
+    background: var(--surface-sub);
+    border: var(--bw-sm) solid var(--border-soft);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .coach-glyph {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--warn-fg);
+    color: var(--warn-ink);
+    border: 1.5px solid var(--shadow-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 12.5px;
+    margin-top: 1px;
+  }
+  .coach-glyph.ok-g {
+    background: var(--ok-bg);
+    color: var(--ok-fg);
+  }
+  .coach-hl {
+    font-family: var(--font-cjk);
+    font-weight: 700;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: var(--warn-bg);
+    color: var(--warn-text);
+  }
+
+  /* =====================================================================
+     SECTION 1: TOKENS & SWATCHES
+     ===================================================================== */
+  .token-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    gap: 12px;
+  }
+  .swatch {
+    background: var(--surface);
+    border: var(--bw-sm) solid var(--border-ink);
+    border-radius: var(--r-btn);
+    box-shadow: var(--shadow-xs);
+    overflow: hidden;
+  }
+  .swatch-color {
+    height: 46px;
+    border-bottom: var(--bw-sm) solid var(--border-ink);
+  }
+  .swatch-meta {
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .swatch-name { font-size: 12px; font-weight: 800; }
+  .swatch-var { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
+
+  .type-box {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 820px) { .type-box { grid-template-columns: 1fr; } }
+
+  /* =====================================================================
+     STAGE SHELL STRIP (TOP BAR + TUTOR BAR)
+     ===================================================================== */
+  .stage-shell-demo {
+    background: var(--bg);
+    border: var(--bw) dashed var(--border-soft);
+    border-radius: var(--r-card);
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .stage-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .stage-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    font-size: 14px;
+  }
+  .progress-dots {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .p-dot {
+    width: 18px;
+    height: 5px;
+    border-radius: 99px;
+    background: var(--track);
+  }
+  .p-dot.done { background: var(--ok-fg); }
+  .p-dot.now { background: var(--accent); width: 26px; }
+
+  .tutor-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px 9px 15px;
+    border-radius: var(--r-tile);
+    background: var(--surface);
+    border: var(--bw) solid var(--border-ink);
+    box-shadow: var(--shadow-btn);
+  }
+  .tutor-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    outline: none;
+  }
+  .tutor-input::placeholder { color: var(--muted); }
+
+  /* =====================================================================
+     CARD 1: TEACH (CHUNK BREAKDOWN)
+     ===================================================================== */
+  .hero-phrase {
+    text-align: center;
+    padding: 6px 0 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .hero-py {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.01em;
+  }
+  .hero-hanzi {
+    font-family: var(--font-cjk);
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .hero-gloss {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .chunk-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .chunk-chip {
+    background: var(--surface-sub);
+    border: var(--bw-sm) solid var(--border-ink);
+    border-radius: var(--r-btn);
+    box-shadow: var(--shadow-xs);
+    padding: 10px 6px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    cursor: pointer;
+  }
+  .chunk-chip:hover { background: var(--chip-bg); }
+  .chunk-py { font-size: 12px; font-weight: 700; color: var(--ok-fg); }
+  .chunk-hz { font-family: var(--font-cjk); font-size: 22px; font-weight: 700; }
+  .chunk-en { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+
+  /* =====================================================================
+     CARD 2: ONBOARD / INPUT + PICK
+     ===================================================================== */
+  .field-row {
+    display: flex;
+    gap: 10px;
+  }
+  .text-field {
+    flex: 1;
+    font-family: var(--font-ui);
+    font-size: 15px;
+    font-weight: 700;
+    padding: 11px 14px;
+    border-radius: var(--r-btn);
+    border: var(--bw) solid var(--border-ink);
+    background: var(--surface-sub);
+    color: var(--ink);
+    outline: none;
+  }
+  .text-field:focus {
+    background: var(--surface);
+    box-shadow: 0 0 0 3px rgba(245, 78, 0, 0.22);
+  }
+  .name-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .choice-card {
+    padding: 16px 14px;
+    border-radius: var(--r-tile);
+    border: var(--bw) solid var(--border-ink);
+    background: var(--surface);
+    box-shadow: var(--shadow-btn);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: transform 0.06s, box-shadow 0.06s, background 0.1s;
+  }
+  .choice-card:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--shadow-ink);
+  }
+  .choice-card.picked {
+    background: var(--ok-tile);
+    box-shadow: 0 3px 0 var(--ok-fg);
+  }
+  [data-theme="light"] .choice-card.picked {
+    box-shadow: var(--shadow-btn);
+  }
+  .choice-hz { font-family: var(--font-cjk); font-size: 32px; font-weight: 700; line-height: 1.1; }
+  .choice-py { font-size: 13.5px; font-weight: 700; color: var(--accent); }
+  .choice-en { font-size: 12px; color: var(--muted); line-height: 1.35; }
+
+  /* =====================================================================
+     CARD 3: LISTEN & PICK (TONE PAIR CONTRAST)
+     ===================================================================== */
+  .audio-well {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px;
+    border-radius: var(--r-tile);
+    background: var(--surface-sub);
+    border: var(--bw-sm) solid var(--border-soft);
+  }
+  .opt-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .opt-btn {
+    padding: 14px 14px;
+    border-radius: var(--r-tile);
+    border: var(--bw) solid var(--border-ink);
+    background: var(--surface);
+    box-shadow: var(--shadow-btn);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    transition: transform 0.06s, box-shadow 0.06s;
+  }
+  .opt-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow-ink); }
+  .opt-btn.correct { background: var(--ok-tile); border-color: var(--ok-fg); }
+  [data-theme="light"] .opt-btn.correct { border-color: var(--border-ink); }
+  .opt-btn.wrong { background: var(--warn-bg); border-color: var(--warn-fg); }
+  [data-theme="light"] .opt-btn.wrong { border-color: var(--border-ink); }
+  .opt-top {
+    width: 100%;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .opt-hz { font-family: var(--font-cjk); font-size: 24px; font-weight: 700; }
+  .opt-py { font-size: 13px; font-weight: 700; color: var(--muted); }
+  .opt-en { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+
+  /* =====================================================================
+     CARD 4: CHUNK BUILD (SENTENCE ASSEMBLY)
+     ===================================================================== */
+  .answer-tray {
+    min-height: 62px;
+    padding: 10px 12px;
+    border-radius: var(--r-tile);
+    background: var(--surface-sub);
+    border: var(--bw) dashed var(--border-soft);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .word-bank {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .word-tile {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 7px 13px 6px;
+    border-radius: var(--r-btn);
+    border: var(--bw) solid var(--border-ink);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-xs);
+    cursor: pointer;
+    font-family: var(--font-ui);
+    transition: transform 0.06s;
+  }
+  .word-tile:active { transform: translateY(1.5px); }
+  .word-tile.placed { background: var(--ok-tile); }
+  .word-tile .wt-py { font-size: 11px; font-weight: 700; color: var(--muted); line-height: 1.1; }
+  .word-tile .wt-hz { font-family: var(--font-cjk); font-size: 20px; font-weight: 700; line-height: 1.2; }
+
+  /* =====================================================================
+     CARD 5: SPEAK (GRADED + RECORDING + INSPECT DRAWER)
+     ===================================================================== */
+  .syllable-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .syl-punct {
+    font-family: var(--font-cjk);
+    font-size: 26px;
+    color: var(--muted);
+    padding: 0 0 14px;
+    line-height: 1;
+  }
+  .syl-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 60px;
+    padding: 9px 9px 8px;
+    border-radius: var(--r-tile);
+    background: var(--ok-tile);
+    border: var(--bw) solid var(--border-ink);
+    box-shadow: var(--shadow-btn);
+  }
+  .syl-tile.adjust {
+    background: var(--warn-bg);
+    border-color: var(--warn-fg);
+    box-shadow: var(--shadow-warn);
+  }
+  [data-theme="light"] .syl-tile.adjust { border-color: var(--border-ink); }
+  .syl-py { font-size: 13.5px; font-weight: 700; color: var(--ok-fg); }
+  .syl-tile.adjust .syl-py { color: var(--warn-text); }
+  .syl-hz { font-family: var(--font-cjk); font-size: 30px; font-weight: 700; line-height: 1.15; }
+  .syl-bar { width: 22px; height: 3px; border-radius: 99px; background: var(--ok-fg); margin-top: 2px; opacity: 0.75; }
+  .syl-tile.adjust .syl-bar { background: var(--warn-fg); opacity: 1; }
+
+  .rec-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 14px;
+    border-radius: var(--r-btn);
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: var(--bw) solid var(--shadow-ink);
+    box-shadow: var(--shadow-btn);
+    font-size: 13.5px;
+    font-weight: 800;
+  }
+  .wave-bars {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 18px;
+  }
+  .wave-bars span {
+    width: 3px;
+    border-radius: 99px;
+    background: currentColor;
+  }
+
+  .inspect-drawer {
+    border-top: var(--bw-sm) solid var(--border-soft);
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .inspect-toggle {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    align-self: flex-end;
+  }
+  .inspect-toggle:hover { color: var(--ink); }
+  .inspect-panel {
+    display: none;
+    background: var(--surface-sub);
+    border: var(--bw-sm) solid var(--border-soft);
+    border-radius: var(--r-btn);
+    padding: 12px 14px;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .inspect-panel.open { display: flex; }
+  .pitch-legend {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  /* =====================================================================
+     CARD 6: CONVERSE (CONSTRAINED i+1 MICRO-ROLEPLAY)
+     ===================================================================== */
+  .bubble-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bubble {
+    max-width: 86%;
+    padding: 12px 15px;
+    border-radius: var(--r-tile);
+    border: var(--bw-sm) solid var(--border-ink);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .bubble.tutor {
+    align-self: flex-start;
+    background: var(--surface-sub);
+    box-shadow: var(--shadow-xs);
+  }
+  .bubble.you {
+    align-self: flex-end;
+    background: var(--ok-tile);
+    box-shadow: var(--shadow-xs);
+  }
+  .bubble-py { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .bubble-hz { font-family: var(--font-cjk); font-size: 20px; font-weight: 700; }
+  .bubble-en { font-size: 12.5px; color: var(--muted); }
+  .hint-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .lex-chip {
+    font-family: var(--font-cjk);
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--chip-bg);
+    color: var(--ink);
+    border: 1px solid var(--border-soft);
+  }
+
+  /* =====================================================================
+     SECTION 4: LEXICON & SPINE DRAWER PREVIEW
+     ===================================================================== */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .stat-box {
+    background: var(--surface-sub);
+    border: var(--bw-sm) solid var(--border-ink);
+    border-radius: var(--r-btn);
+    padding: 12px 12px;
+    text-align: center;
+  }
+  .stat-num { font-size: 24px; font-weight: 800; line-height: 1.1; }
+  .stat-lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-top: 2px; }
+
+  .lex-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .lex-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-radius: var(--r-btn);
+    background: var(--surface-sub);
+    border: var(--bw-sm) solid var(--border-soft);
+  }
+  .lex-word {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+  .lex-hz { font-family: var(--font-cjk); font-size: 19px; font-weight: 700; }
+  .lex-py { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .lex-en { font-size: 12.5px; color: var(--muted); }
+
+  .spine-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .spine-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 13px;
+    border-radius: var(--r-btn);
+    border: var(--bw-sm) solid var(--border-ink);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+  }
+  .spine-row.active { background: var(--warn-bg); }
+  .spine-title { font-size: 13.5px; font-weight: 800; }
+  .spine-words { font-family: var(--font-cjk); font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .spine-row.active .spine-words { color: var(--warn-text); }
+</style>
+</head>
+<body data-theme="light">
+
+  <!-- WORKBENCH HEADER -->
+  <header class="wb-header">
+    <div class="wb-brand">
+      <span class="brand-mark">语</span>
+      <div>
+        <span class="wb-title">Paper Press — Component Sheet</span>
+        <span class="wb-sub">Stage · Tutor · Card · Lexicon · Spine</span>
+      </div>
+    </div>
+    <nav class="wb-nav">
+      <a class="wb-anchor" href="#tokens">Tokens</a>
+      <a class="wb-anchor" href="#shell">Stage Shell</a>
+      <a class="wb-anchor" href="#cards">6 Cards</a>
+      <a class="wb-anchor" href="#state">Lexicon &amp; Spine</a>
+      <button class="btn btn-sm btn-primary" id="themeToggle" type="button">Switch to Dark</button>
+    </nav>
+  </header>
+
+  <main class="sheet">
+
+    <!-- ============================================================
+         1. TOKENS, TYPE & BUTTON PHYSICS
+         ============================================================ -->
+    <section id="tokens">
+      <div class="section-head">
+        <h2>1. Tokens, Typography &amp; Button Physics</h2>
+        <p>Warm newsprint + crisp 2px ink borders + hard tactile press shadows. Click any button to feel the depress.</p>
+      </div>
+
+      <div class="token-grid" style="margin-bottom: 18px;">
+        <div class="swatch">
+          <div class="swatch-color" style="background: var(--bg);"></div>
+          <div class="swatch-meta"><span class="swatch-name">Canvas</span><span class="swatch-var">--bg</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: var(--surface);"></div>
+          <div class="swatch-meta"><span class="swatch-name">Card Surface</span><span class="swatch-var">--surface</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: var(--ink);"></div>
+          <div class="swatch-meta"><span class="swatch-name">Ink</span><span class="swatch-var">--ink</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: var(--accent);"></div>
+          <div class="swatch-meta"><span class="swatch-name">Vermilion CTA</span><span class="swatch-var">--accent</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: var(--cobalt);"></div>
+          <div class="swatch-meta"><span class="swatch-name">Cobalt Next</span><span class="swatch-var">--cobalt</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: var(--ok-bg);"></div>
+          <div class="swatch-meta"><span class="swatch-name">Solid Pass</span><span class="swatch-var">--ok-bg / fg</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: var(--warn-bg);"></div>
+          <div class="swatch-meta"><span class="swatch-name">Adjust Focus</span><span class="swatch-var">--warn-bg / fg</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background: var(--surface-sub);"></div>
+          <div class="swatch-meta"><span class="swatch-name">Warm Well</span><span class="swatch-var">--surface-sub</span></div>
+        </div>
+      </div>
+
+      <div class="type-box">
+        <div class="card">
+          <div class="card-head">
+            <span class="kicker">Typography Specimen</span>
+            <span class="pill">Avenir Next + PingFang SC</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div style="font-family:var(--font-cjk); font-size:34px; font-weight:700; line-height:1.15;">你好，我要一杯热茶。</div>
+            <div style="font-size:15px; font-weight:700; color:var(--accent);">nǐ hǎo, wǒ yào yì bēi rè chá.</div>
+            <div style="font-size:14px; color:var(--muted); line-height:1.5;">Plain-English Tutor notes use warm medium weight—never tracked-out tiny grey monospace, and zero latency or Hz readouts unless the learner opens <strong>Inspect acoustics</strong>.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="kicker">Interactive Controls</span>
+            <span class="pill ok"><span class="dot"></span>Tactile press</span>
+          </div>
+          <div class="action-row">
+            <button class="btn btn-primary" type="button">Hold <span class="kbd">Space</span></button>
+            <button class="btn btn-cobalt" type="button">Next →</button>
+            <button class="btn" type="button">▶ Listen</button>
+            <button class="btn" type="button" disabled>Disabled</button>
+          </div>
+          <div class="action-row">
+            <span class="pill ok"><span class="dot"></span>5 of 6 solid</span>
+            <span class="pill warn"><span class="dot"></span>Due today</span>
+            <span class="pill">Tone 2 ↗</span>
+            <span class="pill accent">Recording</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         2. STAGE SHELL (HEADER + TUTOR BAR)
+         ============================================================ -->
+    <section id="shell">
+      <div class="section-head">
+        <h2>2. Stage Shell &amp; Tutor Bar</h2>
+        <p>One focused single-column Stage (max 640px). Zero legacy tabs (Practice / Phrases / History / Keys are gone).</p>
+      </div>
+
+      <div class="stage-shell-demo">
+        <div class="stage-top">
+          <div class="stage-left">
+            <span class="brand-mark">语</span>
+            <span>Mandarin · Ordering Drinks</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div class="progress-dots">
+              <span class="p-dot done"></span>
+              <span class="p-dot done"></span>
+              <span class="p-dot now"></span>
+              <span class="p-dot"></span>
+              <span class="p-dot"></span>
+            </div>
+            <button class="btn btn-sm" type="button">Lexicon (18)</button>
+            <button class="btn btn-sm" type="button">☾</button>
+          </div>
+        </div>
+
+        <div class="tutor-bar">
+          <input class="tutor-input" type="text" placeholder="Ask your Tutor anything… (“slower?”, “how do I say iced?”, “let’s roleplay”)" />
+          <button class="btn btn-sm" type="button">↵</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         3. THE 6 CANONICAL PHASE-1 CARDS
+         ============================================================ -->
+    <section id="cards">
+      <div class="section-head">
+        <h2>3. The 6 Canonical Cards</h2>
+        <p>Every learning moment—beginner reps, onboarding, or constrained conversation—is a Card placed on the Stage by the Tutor.</p>
+      </div>
+
+      <div class="grid-2">
+
+        <!-- CARD 1: TEACH -->
+        <div class="spec-col">
+          <div class="spec-label"><span>Card 1 · Teach a Chunk</span><span class="spec-code">type: "teach"</span></div>
+          <article class="card">
+            <div class="card-head">
+              <span class="kicker">New chunk</span>
+              <span class="pill">Ordering Drinks</span>
+            </div>
+            <div class="hero-phrase">
+              <span class="hero-py">wǒ yào yì bēi kāfēi</span>
+              <span class="hero-hanzi">我要一杯咖啡</span>
+              <span class="hero-gloss">“I’d like a cup of coffee.”</span>
+            </div>
+            <div class="chunk-grid">
+              <div class="chunk-chip"><span class="chunk-py">wǒ</span><span class="chunk-hz">我</span><span class="chunk-en">I</span></div>
+              <div class="chunk-chip"><span class="chunk-py">yào</span><span class="chunk-hz">要</span><span class="chunk-en">want</span></div>
+              <div class="chunk-chip"><span class="chunk-py">yì bēi</span><span class="chunk-hz">一杯</span><span class="chunk-en">one cup</span></div>
+              <div class="chunk-chip"><span class="chunk-py">kāfēi</span><span class="chunk-hz">咖啡</span><span class="chunk-en">coffee</span></div>
+            </div>
+            <div class="coach-note">
+              <span class="coach-glyph ok-g">语</span>
+              <div><strong>Pattern to keep:</strong> swap <span class="coach-hl">咖啡</span> for <strong>茶 chá</strong> (tea) or <strong>水 shuǐ</strong> (water) and you already have 3 real orders.</div>
+            </div>
+            <div class="action-row">
+              <button class="btn" type="button">▶ Listen</button>
+              <button class="btn btn-sm" type="button">0.75×</button>
+              <button class="btn btn-cobalt btn-grow" type="button">Got it, try saying it →</button>
+            </div>
+          </article>
+        </div>
+
+        <!-- CARD 2: ONBOARD / INPUT + CHOICE -->
+        <div class="spec-col">
+          <div class="spec-label"><span>Card 2 · Onboard / Input &amp; Pick</span><span class="spec-code">type: "choice" / "input"</span></div>
+          <article class="card">
+            <div class="card-head">
+              <span class="kicker">Your Chinese name</span>
+              <span class="pill ok"><span class="dot"></span>Pick one</span>
+            </div>
+            <div class="field-row">
+              <input class="text-field" type="text" value="Diego" aria-label="Your name" />
+              <button class="btn" type="button">Update</button>
+            </div>
+            <div class="name-grid" id="namePickGrid">
+              <div class="choice-card picked" data-pick="1">
+                <span class="choice-py">Dié · gē</span>
+                <span class="choice-hz">迭戈</span>
+                <span class="choice-en">Standard sound match used in Chinese media.</span>
+              </div>
+              <div class="choice-card" data-pick="2">
+                <span class="choice-py">Dí · gē</span>
+                <span class="choice-hz">笛歌</span>
+                <span class="choice-en">Poetic match: “flute” + “song” — warm &amp; memorable.</span>
+              </div>
+            </div>
+            <div class="action-row">
+              <button class="btn" type="button">▶ Hear both</button>
+              <button class="btn btn-primary btn-grow" id="nameConfirmBtn" type="button">Save 迭戈 to Lexicon →</button>
+            </div>
+          </article>
+        </div>
+
+        <!-- CARD 3: LISTEN & PICK (TONE PAIR CONTRAST) -->
+        <div class="spec-col">
+          <div class="spec-label"><span>Card 3 · Listen &amp; Pick (Ear Training)</span><span class="spec-code">type: "listen_pick"</span></div>
+          <article class="card">
+            <div class="card-head">
+              <span class="kicker">Which phrase did you hear?</span>
+              <span class="pill">Tone pair · T3 vs T4</span>
+            </div>
+            <div class="audio-well">
+              <button class="btn btn-primary" type="button">▶ Play audio</button>
+              <button class="btn btn-sm" type="button">0.75× Slower</button>
+            </div>
+            <div class="opt-grid" id="listenOpts">
+              <button class="opt-btn correct" type="button">
+                <span class="opt-top"><span class="opt-hz">买东西</span><span class="opt-py">mǎi dōngxi</span></span>
+                <span class="opt-en">buy things (low dip on mǎi) ✓</span>
+              </button>
+              <button class="opt-btn" type="button">
+                <span class="opt-top"><span class="opt-hz">卖东西</span><span class="opt-py">mài dōngxi</span></span>
+                <span class="opt-en">sell things (sharp drop on mài)</span>
+              </button>
+              <button class="opt-btn" type="button">
+                <span class="opt-top"><span class="opt-hz">喝咖啡</span><span class="opt-py">hē kāfēi</span></span>
+                <span class="opt-en">drink coffee</span>
+              </button>
+              <button class="opt-btn" type="button">
+                <span class="opt-top"><span class="opt-hz">喝热茶</span><span class="opt-py">hē rè chá</span></span>
+                <span class="opt-en">drink hot tea</span>
+              </button>
+            </div>
+            <div class="coach-note">
+              <span class="coach-glyph ok-g">✓</span>
+              <div>Nice ear! Notice how <span class="coach-hl">买 mǎi</span> stays low before high-flat <strong>dōng</strong>—that’s how real Tone 3 sounds in normal speech.</div>
+            </div>
+          </article>
+        </div>
+
+        <!-- CARD 4: CHUNK BUILD -->
+        <div class="spec-col">
+          <div class="spec-label"><span>Card 4 · Build the Phrase (Recall)</span><span class="spec-code">type: "chunk_build"</span></div>
+          <article class="card">
+            <div class="card-head">
+              <span class="kicker">Build this in Mandarin</span>
+              <span class="pill warn"><span class="dot"></span>Due review</span>
+            </div>
+            <div style="font-size:20px; font-weight:800; letter-spacing:-0.01em;">
+              “I want a cup of hot tea.”
+            </div>
+            <div class="answer-tray" id="answerTray">
+              <button class="word-tile placed" type="button"><span class="wt-py">wǒ</span><span class="wt-hz">我</span></button>
+              <button class="word-tile placed" type="button"><span class="wt-py">yào</span><span class="wt-hz">要</span></button>
+              <button class="word-tile placed" type="button"><span class="wt-py">yì bēi</span><span class="wt-hz">一杯</span></button>
+              <button class="word-tile placed" type="button"><span class="wt-py">rè</span><span class="wt-hz">热</span></button>
+            </div>
+            <div class="word-bank" id="wordBank">
+              <button class="word-tile" type="button"><span class="wt-py">chá</span><span class="wt-hz">茶</span></button>
+              <button class="word-tile" type="button"><span class="wt-py">bīng</span><span class="wt-hz">冰</span></button>
+              <button class="word-tile" type="button"><span class="wt-py">kāfēi</span><span class="wt-hz">咖啡</span></button>
+              <button class="word-tile" type="button"><span class="wt-py">ma</span><span class="wt-hz">吗</span></button>
+            </div>
+            <div class="action-row">
+              <button class="btn" id="resetTray" type="button">Reset</button>
+              <button class="btn btn-cobalt btn-grow" type="button">Check phrase →</button>
+            </div>
+          </article>
+        </div>
+
+        <!-- CARD 5: SPEAK (GRADED + RECORDING + INSPECT DRAWER) -->
+        <div class="spec-col">
+          <div class="spec-label"><span>Card 5 · Speak &amp; Grade (+ Inspect Drawer)</span><span class="spec-code">type: "speak"</span></div>
+          <article class="card">
+            <div class="card-head">
+              <span class="kicker">Say it out loud</span>
+              <span class="pill ok"><span class="dot"></span>5 of 6 solid</span>
+            </div>
+
+            <div style="display:flex; flex-direction:column; align-items:center; gap:10px;">
+              <div class="syllable-row">
+                <div class="syl-tile"><span class="syl-py">nǐ</span><span class="syl-hz">你</span><span class="syl-bar"></span></div>
+                <div class="syl-tile"><span class="syl-py">hǎo</span><span class="syl-hz">好</span><span class="syl-bar"></span></div>
+                <span class="syl-punct">，</span>
+                <div class="syl-tile"><span class="syl-py">wǒ</span><span class="syl-hz">我</span><span class="syl-bar"></span></div>
+                <div class="syl-tile"><span class="syl-py">jiào</span><span class="syl-hz">叫</span><span class="syl-bar"></span></div>
+                <div class="syl-tile adjust"><span class="syl-py">dié</span><span class="syl-hz">迭</span><span class="syl-bar"></span></div>
+                <div class="syl-tile"><span class="syl-py">gē</span><span class="syl-hz">戈</span><span class="syl-bar"></span></div>
+              </div>
+              <div style="font-size:16px; color:var(--muted); font-weight:500;">“Hello, my name is Diego.”</div>
+            </div>
+
+            <div class="coach-note">
+              <span class="coach-glyph">↗</span>
+              <div>Really clear flow! Give <span class="coach-hl">迭 dié</span> a little upward lift—like asking <strong>“huh?”</strong>—before holding <strong>gē</strong> flat and high.</div>
+            </div>
+
+            <!-- Live Recording State Preview -->
+            <div class="rec-strip">
+              <span>● Listening… release Space when done</span>
+              <span class="wave-bars">
+                <span style="height:6px"></span><span style="height:14px"></span><span style="height:18px"></span>
+                <span style="height:10px"></span><span style="height:16px"></span><span style="height:8px"></span>
+              </span>
+            </div>
+
+            <div class="action-row">
+              <button class="btn" type="button" title="Plays the native model, then your recording back-to-back">▶ Model → You</button>
+              <button class="btn btn-primary btn-grow" type="button">Hold <span class="kbd">Space</span> to retry</button>
+              <button class="btn btn-cobalt" type="button">Next →</button>
+            </div>
+
+            <div class="inspect-drawer">
+              <button class="inspect-toggle" id="inspectBtn" type="button">Inspect acoustics ▴</button>
+              <div class="inspect-panel open" id="inspectPanel">
+                <div class="pitch-legend">
+                  <span>Pitch contour (syllable <strong>迭 dié</strong>: T2 rising)</span>
+                  <span>— Ref &nbsp; <strong style="color:var(--accent);">— You</strong></span>
+                </div>
+                <svg viewBox="0 0 420 68" style="width:100%; height:64px; display:block;">
+                  <line x1="0" y1="18" x2="420" y2="18" stroke="var(--border-soft)" stroke-dasharray="3 4" />
+                  <line x1="0" y1="48" x2="420" y2="48" stroke="var(--border-soft)" stroke-dasharray="3 4" />
+                  <!-- Reference contour -->
+                  <path d="M 16 44 Q 42 52 72 34 M 96 42 Q 124 54 152 38 M 190 48 Q 212 52 232 46 M 252 16 L 288 52 M 312 46 Q 332 34 352 16 M 372 18 L 406 18"
+                        fill="none" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round" opacity="0.65" />
+                  <!-- Learner contour (flat on die) -->
+                  <path d="M 16 42 Q 42 50 72 32 M 96 44 Q 124 52 152 40 M 190 46 Q 212 50 232 45 M 252 18 L 288 50 M 312 44 Q 332 42 352 38 M 372 20 L 406 19"
+                        fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" />
+                  <!-- Focus highlight around die -->
+                  <rect x="304" y="8" width="56" height="52" rx="6" fill="var(--warn-fg)" opacity="0.16" stroke="var(--warn-fg)" stroke-width="1.5" />
+                </svg>
+                <div style="display:flex; justify-content:space-between; color:var(--muted); font-family:var(--font-mono); font-size:11px;">
+                  <span>nǐ (ok)</span><span>hǎo (ok)</span><span>wǒ (ok)</span><span>jiào (ok)</span>
+                  <span style="color:var(--warn-text); font-weight:700;">dié (flat)</span><span>gē (ok)</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- CARD 6: CONVERSE (CONSTRAINED i+1 ROLEPLAY) -->
+        <div class="spec-col">
+          <div class="spec-label"><span>Card 6 · Micro-Conversation (i+1)</span><span class="spec-code">type: "converse"</span></div>
+          <article class="card">
+            <div class="card-head">
+              <span class="kicker">Café Counter · Turn 2 of 4 (Phase 2 preview)</span>
+              <span class="pill">Free reply via STT</span>
+            </div>
+
+            <div class="bubble-stack">
+              <div class="bubble tutor">
+                <span class="bubble-py">nǐ hǎo! nǐ yào hē shénme?</span>
+                <span class="bubble-hz">你好！你要喝什么？</span>
+                <span class="bubble-en">“Hi! What would you like to drink?”</span>
+              </div>
+              <div class="bubble you">
+                <span class="bubble-py">wǒ yào yì bēi kāfēi, xièxie!</span>
+                <span class="bubble-hz">我要一杯咖啡，谢谢！</span>
+                <span class="bubble-en">Heard clearly · nice T4 on 要 ✓</span>
+              </div>
+              <div class="bubble tutor">
+                <span class="bubble-py">hǎo de! rè de háishi bīng de?</span>
+                <span class="bubble-hz">好的！热的还是冰的？</span>
+                <span class="bubble-en">“Got it! Hot or iced?”</span>
+              </div>
+            </div>
+
+            <div class="hint-strip">
+              <span>Known words you can use:</span>
+              <span class="lex-chip">热的 rè de</span>
+              <span class="lex-chip">冰的 bīng de</span>
+              <span class="lex-chip">我要</span>
+              <span class="lex-chip">谢谢</span>
+            </div>
+
+            <div class="action-row">
+              <button class="btn" type="button">▶ Replay barista</button>
+              <button class="btn btn-primary btn-grow" type="button">Hold <span class="kbd">Space</span> to answer</button>
+            </div>
+          </article>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ============================================================
+         4. LEXICON & SPINE DRAWER PREVIEW
+         ============================================================ -->
+    <section id="state">
+      <div class="section-head">
+        <h2>4. Lexicon &amp; Spine Drawer (Learner State)</h2>
+        <p>Tucked behind one header button—auto-updated on every Card, summarized into ~200 tokens for the Tutor via MCP.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="spec-col">
+          <div class="spec-label"><span>Your Lexicon (Auto-Tracked)</span><span class="spec-code">get_learner_state("cmn")</span></div>
+          <article class="card">
+            <div class="stat-row">
+              <div class="stat-box"><div class="stat-num">18</div><div class="stat-lbl">Words / Chunks</div></div>
+              <div class="stat-box" style="background:var(--ok-tile);"><div class="stat-num" style="color:var(--ok-fg);">10</div><div class="stat-lbl">Solid</div></div>
+              <div class="stat-box" style="background:var(--warn-bg);"><div class="stat-num" style="color:var(--warn-text);">4</div><div class="stat-lbl">Due today</div></div>
+            </div>
+            <div class="lex-list">
+              <div class="lex-item">
+                <div class="lex-word"><span class="lex-hz">迭戈</span><span class="lex-py">diégē</span><span class="lex-en">Diego</span></div>
+                <span class="pill warn">Shaky · T2</span>
+              </div>
+              <div class="lex-item">
+                <div class="lex-word"><span class="lex-hz">我要一杯</span><span class="lex-py">wǒ yào yì bēi</span><span class="lex-en">I want a cup of</span></div>
+                <span class="pill warn">Due today</span>
+              </div>
+              <div class="lex-item">
+                <div class="lex-word"><span class="lex-hz">咖啡</span><span class="lex-py">kāfēi</span><span class="lex-en">coffee</span></div>
+                <span class="pill ok">Solid · 5d</span>
+              </div>
+              <div class="lex-item">
+                <div class="lex-word"><span class="lex-hz">你好</span><span class="lex-py">nǐ hǎo</span><span class="lex-en">hello</span></div>
+                <span class="pill ok">Solid · 7d</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="spec-col">
+          <div class="spec-label"><span>Spine: Mandarin Survival (Unlocked Menu)</span><span class="spec-code">spines/cmn_starter.json</span></div>
+          <article class="card">
+            <div class="card-head">
+              <span class="kicker">Suggested path (never locked)</span>
+              <span class="pill">18 / 150</span>
+            </div>
+            <div class="spine-list">
+              <div class="spine-row">
+                <div>
+                  <div class="spine-title">1. Greetings &amp; Your Name</div>
+                  <div class="spine-words">你好 · 我叫 · 谢谢 · 不客气 · 再见</div>
+                </div>
+                <span class="pill ok">✓ 8/8</span>
+              </div>
+              <div class="spine-row active">
+                <div>
+                  <div class="spine-title">2. Ordering Food &amp; Drinks</div>
+                  <div class="spine-words">要 · 一杯 · 咖啡 · 茶 · 热 · 冰 · 买单</div>
+                </div>
+                <span class="pill accent">Next · 6/10</span>
+              </div>
+              <div class="spine-row">
+                <div>
+                  <div class="spine-title">3. Numbers &amp; Prices</div>
+                  <div class="spine-words">一到十 · 多少钱 · 块 · 太贵了</div>
+                </div>
+                <span class="pill">0/12</span>
+              </div>
+              <div class="spine-row">
+                <div>
+                  <div class="spine-title">4. Getting Around</div>
+                  <div class="spine-words">去 · 在哪里 · 地铁 · 左边 · 右边</div>
+                </div>
+                <span class="pill">0/10</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+<script>
+  // Light / Dark global toggle
+  const body = document.body;
+  const toggleBtn = document.getElementById("themeToggle");
+  function setTheme(mode) {
+    body.setAttribute("data-theme", mode);
+    toggleBtn.textContent = mode === "dark" ? "Switch to Light" : "Switch to Dark";
+  }
+  const params = new URLSearchParams(location.search);
+  if (params.get("theme") === "dark") setTheme("dark");
+
+  toggleBtn.addEventListener("click", () => {
+    setTheme(body.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  });
+
+  // Card 2: Interactive Name Pick
+  const nameConfirmBtn = document.getElementById("nameConfirmBtn");
+  document.querySelectorAll("#namePickGrid .choice-card").forEach(card => {
+    card.addEventListener("click", () => {
+      document.querySelectorAll("#namePickGrid .choice-card").forEach(c => c.classList.remove("picked"));
+      card.classList.add("picked");
+      const hz = card.querySelector(".choice-hz").textContent;
+      nameConfirmBtn.textContent = `Save ${hz} to Lexicon →`;
+    });
+  });
+
+  // Card 3: Interactive Listen & Pick
+  document.querySelectorAll("#listenOpts .opt-btn").forEach((btn, idx) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#listenOpts .opt-btn").forEach(b => b.classList.remove("correct", "wrong"));
+      btn.classList.add(idx === 0 ? "correct" : "wrong");
+    });
+  });
+
+  // Card 4: Interactive Chunk Build (move tiles between bank and tray)
+  const tray = document.getElementById("answerTray");
+  const bank = document.getElementById("wordBank");
+  function wireTile(tile) {
+    tile.addEventListener("click", () => {
+      if (tile.parentElement === tray) {
+        tile.classList.remove("placed");
+        bank.appendChild(tile);
+      } else {
+        tile.classList.add("placed");
+        tray.appendChild(tile);
+      }
+    });
+  }
+  document.querySelectorAll(".word-tile").forEach(wireTile);
+  document.getElementById("resetTray").addEventListener("click", () => {
+    [...tray.querySelectorAll(".word-tile")].forEach(t => {
+      t.classList.remove("placed");
+      bank.appendChild(t);
+    });
+  });
+
+  // Card 5: Interactive Inspect Acoustics drawer
+  const inspectBtn = document.getElementById("inspectBtn");
+  const inspectPanel = document.getElementById("inspectPanel");
+  inspectBtn.addEventListener("click", () => {
+    const open = inspectPanel.classList.toggle("open");
+    inspectBtn.textContent = open ? "Inspect acoustics ▴" : "Inspect acoustics ▾";
+  });
+</script>
+</body>
+</html>

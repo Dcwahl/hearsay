@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Visual Direction Bake-Off — Stage &amp; Card</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --toolbar-h: 54px;
+  }
+
+  body {
+    min-height: 100vh;
+    background: #141414;
+    color: #f4f4f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Avenir Next", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* =========================================================
+     WORKBENCH CHROME (hidden when ?shot=1)
+     ========================================================= */
+  .wb-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    height: var(--toolbar-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 20px;
+    background: #161618;
+    border-bottom: 1px solid #2b2b30;
+    font-size: 13px;
+  }
+  .wb-title {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .wb-title span { color: #8c8c96; font-weight: 500; margin-left: 6px; }
+  .wb-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .wb-group {
+    display: inline-flex;
+    background: #232327;
+    padding: 3px;
+    border-radius: 8px;
+    gap: 2px;
+  }
+  .wb-btn {
+    border: none;
+    background: transparent;
+    color: #a6a6b0;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+  }
+  .wb-btn:hover { color: #fff; }
+  .wb-btn.active {
+    background: #f4f4f0;
+    color: #141414;
+  }
+
+  body.shot-mode .wb-bar { display: none; }
+  body.shot-mode {
+    background: transparent;
+    min-height: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* =========================================================
+     PAIR LAYOUT (Light + Dark side-by-side)
+     ========================================================= */
+  .canvas-wrap {
+    padding: 24px;
+    max-width: 1520px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  body.shot-mode .canvas-wrap {
+    padding: 0;
+    max-width: none;
+    gap: 0;
+  }
+
+  .direction-block {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .direction-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+  .direction-header h2 {
+    font-size: 16px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .direction-header p {
+    font-size: 13px;
+    color: #9e9ea8;
+  }
+  body.shot-mode .direction-header { display: none; }
+
+  .pair-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  body.shot-mode .pair-grid {
+    gap: 0;
+    height: 100vh;
+  }
+  body.single-mode .pair-grid {
+    grid-template-columns: 1fr;
+    max-width: 780px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  /* =========================================================
+     CANONICAL STAGE SHELL (shared anatomy, zero dev clutter)
+     ========================================================= */
+  .stage-frame {
+    position: relative;
+    min-height: 760px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 22px 28px 24px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    border: 1px solid var(--frame-border);
+  }
+  body.shot-mode .stage-frame {
+    border-radius: 0;
+    border: none;
+    height: 100vh;
+    min-height: 0;
+    padding: 22px 28px 24px;
+  }
+  body.shot-mode .stage-frame + .stage-frame {
+    border-left: 1px solid rgba(128,128,128,0.2);
+  }
+
+  /* Top bar: ultra minimal */
+  .stage-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .stage-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--r-badge);
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-cjk);
+    font-size: 13px;
+    font-weight: 700;
+    border: var(--border-sm);
+    box-shadow: var(--shadow-xs);
+  }
+  .stage-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .progress-dots {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .p-dot {
+    width: 18px;
+    height: 5px;
+    border-radius: 99px;
+    background: var(--track);
+  }
+  .p-dot.done { background: var(--ok-fg); }
+  .p-dot.now { background: var(--accent); width: 26px; }
+
+  .mode-tag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: var(--r-badge);
+    background: var(--chip-bg);
+    color: var(--muted);
+    border: var(--border-subtle);
+  }
+
+  /* Main Stage Card */
+  .stage-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 10px 0 12px;
+    max-width: 580px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .card {
+    background: var(--surface);
+    border: var(--border-card);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-card);
+    padding: 28px 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .card-kicker {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: var(--kicker-track);
+    text-transform: var(--kicker-case);
+  }
+  .verdict-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: var(--r-pill);
+    background: var(--ok-bg);
+    color: var(--ok-fg);
+    border: var(--ok-border);
+  }
+  .verdict-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* Phrase & Graded Syllable Tiles */
+  .phrase-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+    padding: 8px 4px 4px;
+  }
+
+  .syllable-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: var(--tile-gap);
+  }
+
+  .syl-punct {
+    font-family: var(--font-cjk);
+    font-size: 28px;
+    color: var(--muted);
+    padding: 0 0 18px;
+    line-height: 1;
+  }
+
+  .syl-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 66px;
+    padding: 10px 10px 9px;
+    border-radius: var(--r-tile);
+    background: var(--ok-tile-bg);
+    border: var(--ok-tile-border);
+    box-shadow: var(--tile-shadow);
+    position: relative;
+  }
+  .syl-tile.adjust {
+    background: var(--warn-tile-bg);
+    border: var(--warn-tile-border);
+    box-shadow: var(--warn-tile-shadow);
+  }
+  .syl-pinyin {
+    font-family: var(--font-pinyin);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ok-tile-py);
+    line-height: 1.15;
+  }
+  .syl-tile.adjust .syl-pinyin {
+    color: var(--warn-tile-py);
+  }
+  .syl-hanzi {
+    font-family: var(--font-cjk);
+    font-size: 34px;
+    font-weight: var(--hanzi-weight);
+    color: var(--ink);
+    line-height: 1.15;
+  }
+  .syl-tone-bar {
+    width: 24px;
+    height: 3px;
+    border-radius: 99px;
+    background: var(--ok-fg);
+    margin-top: 3px;
+    opacity: 0.7;
+  }
+  .syl-tile.adjust .syl-tone-bar {
+    background: var(--warn-fg);
+    opacity: 1;
+  }
+
+  .phrase-gloss {
+    font-family: var(--font-gloss);
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--muted);
+    font-style: var(--gloss-style);
+  }
+
+  /* Coach Feedback Note (plain English, human, warm) */
+  .coach-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: var(--r-note);
+    background: var(--note-bg);
+    border: var(--note-border);
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .coach-glyph {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--r-badge);
+    background: var(--warn-fg);
+    color: var(--warn-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 13px;
+    margin-top: 1px;
+  }
+  .coach-note strong {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .coach-hl {
+    font-family: var(--font-cjk);
+    font-weight: 700;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: var(--warn-tile-bg);
+    color: var(--warn-tile-py);
+  }
+
+  /* Action Row */
+  .action-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-top: 2px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: var(--font-ui);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 12px 16px;
+    border-radius: var(--r-btn);
+    cursor: pointer;
+    border: var(--border-btn);
+    transition: transform 0.08s;
+    white-space: nowrap;
+  }
+  .btn-secondary {
+    background: var(--btn-sec-bg);
+    color: var(--ink);
+    box-shadow: var(--shadow-btn-sec);
+  }
+  .btn-primary {
+    flex: 1;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: var(--border-btn-pri);
+    box-shadow: var(--shadow-btn-pri);
+  }
+  .btn-next {
+    background: var(--btn-next-bg);
+    color: var(--btn-next-ink);
+    border: var(--border-btn-next);
+    box-shadow: var(--shadow-btn-next);
+  }
+  .kbd {
+    font-family: Menlo, ui-monospace, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--kbd-bg);
+    color: var(--kbd-ink);
+    border: 1px solid var(--kbd-border);
+  }
+
+  .card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--muted);
+    padding-top: 2px;
+  }
+  .quiet-link {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* Bottom Tutor Bar (single clean line) */
+  .tutor-bar {
+    max-width: 580px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px 10px 16px;
+    border-radius: var(--r-tutor);
+    background: var(--tutor-bg);
+    border: var(--tutor-border);
+    box-shadow: var(--tutor-shadow);
+  }
+  .tutor-prompt {
+    flex: 1;
+    font-size: 13.5px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .tutor-send {
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: var(--r-badge);
+    background: var(--chip-bg);
+    color: var(--ink);
+    border: var(--border-subtle);
+  }
+
+  /* Secondary Teach Card preview (when user toggles Card Type in browser) */
+  .card-teach { display: none; }
+  body.show-teach .card-speak { display: none; }
+  body.show-teach .card-teach { display: flex; }
+
+  .name-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .name-option {
+    padding: 18px 16px;
+    border-radius: var(--r-tile);
+    border: var(--ok-tile-border);
+    background: var(--btn-sec-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+  .name-option.picked {
+    background: var(--ok-tile-bg);
+    border: var(--border-card);
+    box-shadow: var(--shadow-xs);
+  }
+  .name-hanzi {
+    font-family: var(--font-cjk);
+    font-size: 38px;
+    font-weight: var(--hanzi-weight);
+    line-height: 1.1;
+  }
+  .name-py {
+    font-family: var(--font-pinyin);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .name-desc {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  /* =========================================================
+     THEME 1: PAPER PRESS (PostHog / Field Notes / Risograph)
+     ========================================================= */
+  .t-paper.light {
+    --font-ui: "Avenir Next", -apple-system, sans-serif;
+    --font-cjk: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-pinyin: "Avenir Next", sans-serif;
+    --font-gloss: "Avenir Next", sans-serif;
+    --gloss-style: normal;
+    --hanzi-weight: 700;
+    --kicker-track: 0.04em;
+    --kicker-case: uppercase;
+
+    --bg: #F5F1E6;
+    --surface: #FFFDF8;
+    --ink: #1C1917;
+    --muted: #665E54;
+    --frame-border: #D9D0BF;
+    --track: #E3DAC8;
+    --chip-bg: #EDE6D6;
+
+    --accent: #F54E00;
+    --accent-ink: #FFFFFF;
+
+    --ok-bg: #D9F7E4;
+    --ok-fg: #117A43;
+    --ok-border: 1.5px solid #1C1917;
+    --ok-tile-bg: #ECFBF1;
+    --ok-tile-border: 2px solid #1C1917;
+    --ok-tile-py: #117A43;
+    --tile-shadow: 0 3px 0 #1C1917;
+
+    --warn-fg: #F59E0B;
+    --warn-ink: #1C1917;
+    --warn-tile-bg: #FFF3B0;
+    --warn-tile-border: 2px solid #1C1917;
+    --warn-tile-py: #9A5500;
+    --warn-tile-shadow: 0 3px 0 #F54E00;
+
+    --note-bg: #FAF5E8;
+    --note-border: 1.5px solid #D5CBB7;
+
+    --border-card: 2px solid #1C1917;
+    --border-sm: 1.5px solid #1C1917;
+    --border-subtle: 1.5px solid #C9BFA9;
+    --shadow-card: 0 5px 0 #1C1917;
+    --shadow-xs: 0 2px 0 #1C1917;
+
+    --border-btn: 2px solid #1C1917;
+    --border-btn-pri: 2px solid #1C1917;
+    --border-btn-next: 2px solid #1C1917;
+    --btn-sec-bg: #FFFDF8;
+    --shadow-btn-sec: 0 3px 0 #1C1917;
+    --shadow-btn-pri: 0 3px 0 #1C1917;
+    --btn-next-bg: #2563EB;
+    --btn-next-ink: #FFFFFF;
+    --shadow-btn-next: 0 3px 0 #1C1917;
+
+    --kbd-bg: rgba(255,255,255,0.22);
+    --kbd-ink: #FFFFFF;
+    --kbd-border: rgba(255,255,255,0.45);
+
+    --tutor-bg: #FFFDF8;
+    --tutor-border: 2px solid #1C1917;
+    --tutor-shadow: 0 3px 0 #1C1917;
+
+    --r-card: 14px;
+    --r-tile: 11px;
+    --r-note: 10px;
+    --r-btn: 10px;
+    --r-pill: 8px;
+    --r-badge: 7px;
+    --r-tutor: 11px;
+    --tile-gap: 10px;
+  }
+
+  .t-paper.dark {
+    --font-ui: "Avenir Next", -apple-system, sans-serif;
+    --font-cjk: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-pinyin: "Avenir Next", sans-serif;
+    --font-gloss: "Avenir Next", sans-serif;
+    --gloss-style: normal;
+    --hanzi-weight: 700;
+    --kicker-track: 0.04em;
+    --kicker-case: uppercase;
+
+    --bg: #1B1916;
+    --surface: #25221E;
+    --ink: #F7F2E8;
+    --muted: #ADA395;
+    --frame-border: #3B362E;
+    --track: #3B362E;
+    --chip-bg: #312D27;
+
+    --accent: #FF621F;
+    --accent-ink: #14110E;
+
+    --ok-bg: #1A3A29;
+    --ok-fg: #4ADE80;
+    --ok-border: 1.5px solid #4ADE80;
+    --ok-tile-bg: #203127;
+    --ok-tile-border: 2px solid #4E5E52;
+    --ok-tile-py: #5EEAA0;
+    --tile-shadow: 0 3px 0 #0E0D0B;
+
+    --warn-fg: #FBBF24;
+    --warn-ink: #1C1917;
+    --warn-tile-bg: #3C3016;
+    --warn-tile-border: 2px solid #FBBF24;
+    --warn-tile-py: #FDE047;
+    --warn-tile-shadow: 0 3px 0 #FF621F;
+
+    --note-bg: #2E2A24;
+    --note-border: 1.5px solid #464037;
+
+    --border-card: 2px solid #574F44;
+    --border-sm: 1.5px solid #0E0D0B;
+    --border-subtle: 1.5px solid #494239;
+    --shadow-card: 0 5px 0 #0E0D0B;
+    --shadow-xs: 0 2px 0 #0E0D0B;
+
+    --border-btn: 2px solid #574F44;
+    --border-btn-pri: 2px solid #0E0D0B;
+    --border-btn-next: 2px solid #0E0D0B;
+    --btn-sec-bg: #302C26;
+    --shadow-btn-sec: 0 3px 0 #0E0D0B;
+    --shadow-btn-pri: 0 3px 0 #0E0D0B;
+    --btn-next-bg: #3B82F6;
+    --btn-next-ink: #FFFFFF;
+    --shadow-btn-next: 0 3px 0 #0E0D0B;
+
+    --kbd-bg: rgba(20,17,14,0.2);
+    --kbd-ink: #14110E;
+    --kbd-border: rgba(20,17,14,0.35);
+
+    --tutor-bg: #25221E;
+    --tutor-border: 2px solid #4D463C;
+    --tutor-shadow: 0 3px 0 #0E0D0B;
+
+    --r-card: 14px;
+    --r-tile: 11px;
+    --r-note: 10px;
+    --r-btn: 10px;
+    --r-pill: 8px;
+    --r-badge: 7px;
+    --r-tutor: 11px;
+    --tile-gap: 10px;
+  }
+
+  /* =========================================================
+     THEME 2: STUDIO DESK (Teenage Engineering / Braun Hardware)
+     ========================================================= */
+  .t-studio.light {
+    --font-ui: "DIN Alternate", "Helvetica Neue", sans-serif;
+    --font-cjk: "Hiragino Sans GB", "PingFang SC", sans-serif;
+    --font-pinyin: "DIN Alternate", "Avenir Next", sans-serif;
+    --font-gloss: "Helvetica Neue", sans-serif;
+    --gloss-style: normal;
+    --hanzi-weight: 600;
+    --kicker-track: 0.09em;
+    --kicker-case: uppercase;
+
+    --bg: #E7E7E2;
+    --surface: #F7F7F4;
+    --ink: #17181A;
+    --muted: #6C6E73;
+    --frame-border: #D1D1CB;
+    --track: #D4D4CE;
+    --chip-bg: #EAEAE5;
+
+    --accent: #FF4D00;
+    --accent-ink: #FFFFFF;
+
+    --ok-bg: #E1F5E9;
+    --ok-fg: #148A4B;
+    --ok-border: 1px solid #B7E4C7;
+    --ok-tile-bg: #FFFFFF;
+    --ok-tile-border: 1px solid #D5D5CF;
+    --ok-tile-py: #148A4B;
+    --tile-shadow: inset 0 -2px 0 rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.05);
+
+    --warn-fg: #E6A100;
+    --warn-ink: #17181A;
+    --warn-tile-bg: #FFF9DF;
+    --warn-tile-border: 1.5px solid #F0B429;
+    --warn-tile-py: #B26A00;
+    --warn-tile-shadow: inset 0 -2px 0 rgba(230,161,0,0.22);
+
+    --note-bg: #EFEFEA;
+    --note-border: 1px solid #DCDCD5;
+
+    --border-card: 1px solid #D2D2CC;
+    --border-sm: none;
+    --border-subtle: 1px solid #D4D4CE;
+    --shadow-card: 0 2px 0 #CFCFCA, 0 12px 28px rgba(0,0,0,0.06);
+    --shadow-xs: none;
+
+    --border-btn: 1px solid #CBCBC5;
+    --border-btn-pri: 1px solid #D83E00;
+    --border-btn-next: 1px solid #17181A;
+    --btn-sec-bg: #FFFFFF;
+    --shadow-btn-sec: inset 0 -2px 0 #DFDFDA, 0 1px 2px rgba(0,0,0,0.05);
+    --shadow-btn-pri: inset 0 -3px 0 #C93900, 0 2px 6px rgba(255,77,0,0.28);
+    --btn-next-bg: #17181A;
+    --btn-next-ink: #FFFFFF;
+    --shadow-btn-next: inset 0 -2px 0 #000000;
+
+    --kbd-bg: rgba(255,255,255,0.2);
+    --kbd-ink: #FFFFFF;
+    --kbd-border: rgba(255,255,255,0.35);
+
+    --tutor-bg: #F7F7F4;
+    --tutor-border: 1px solid #D2D2CC;
+    --tutor-shadow: inset 0 1px 2px rgba(0,0,0,0.04);
+
+    --r-card: 10px;
+    --r-tile: 8px;
+    --r-note: 8px;
+    --r-btn: 8px;
+    --r-pill: 6px;
+    --r-badge: 5px;
+    --r-tutor: 8px;
+    --tile-gap: 8px;
+  }
+
+  .t-studio.dark {
+    --font-ui: "DIN Alternate", "Helvetica Neue", sans-serif;
+    --font-cjk: "Hiragino Sans GB", "PingFang SC", sans-serif;
+    --font-pinyin: "DIN Alternate", "Avenir Next", sans-serif;
+    --font-gloss: "Helvetica Neue", sans-serif;
+    --gloss-style: normal;
+    --hanzi-weight: 600;
+    --kicker-track: 0.09em;
+    --kicker-case: uppercase;
+
+    --bg: #17181A;
+    --surface: #212326;
+    --ink: #F2F2EE;
+    --muted: #8E929B;
+    --frame-border: #2D3035;
+    --track: #31353B;
+    --chip-bg: #2A2D31;
+
+    --accent: #FF5514;
+    --accent-ink: #FFFFFF;
+
+    --ok-bg: #152D21;
+    --ok-fg: #2CE57C;
+    --ok-border: 1px solid #214B35;
+    --ok-tile-bg: #282B2F;
+    --ok-tile-border: 1px solid #363A40;
+    --ok-tile-py: #3FE88A;
+    --tile-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 2px 4px rgba(0,0,0,0.28);
+
+    --warn-fg: #FFCA3A;
+    --warn-ink: #17181A;
+    --warn-tile-bg: #322B18;
+    --warn-tile-border: 1.5px solid #FFCA3A;
+    --warn-tile-py: #FFD966;
+    --warn-tile-shadow: 0 2px 6px rgba(255,202,58,0.14);
+
+    --note-bg: #1B1D20;
+    --note-border: 1px solid #2F3338;
+
+    --border-card: 1px solid #32363C;
+    --border-sm: none;
+    --border-subtle: 1px solid #353940;
+    --shadow-card: inset 0 1px 0 rgba(255,255,255,0.05), 0 14px 32px rgba(0,0,0,0.4);
+    --shadow-xs: none;
+
+    --border-btn: 1px solid #3A3F47;
+    --border-btn-pri: 1px solid #D94005;
+    --border-btn-next: 1px solid #F2F2EE;
+    --btn-sec-bg: #2A2D32;
+    --shadow-btn-sec: inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -2px 0 rgba(0,0,0,0.35);
+    --shadow-btn-pri: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -3px 0 #BD3500;
+    --btn-next-bg: #F2F2EE;
+    --btn-next-ink: #17181A;
+    --shadow-btn-next: inset 0 -2px 0 #C4C4BC;
+
+    --kbd-bg: rgba(255,255,255,0.2);
+    --kbd-ink: #FFFFFF;
+    --kbd-border: rgba(255,255,255,0.35);
+
+    --tutor-bg: #212326;
+    --tutor-border: 1px solid #32363C;
+    --tutor-shadow: none;
+
+    --r-card: 10px;
+    --r-tile: 8px;
+    --r-note: 8px;
+    --r-btn: 8px;
+    --r-pill: 6px;
+    --r-badge: 5px;
+    --r-tutor: 8px;
+    --tile-gap: 8px;
+  }
+
+  /* =========================================================
+     THEME 3: EDITORIAL PRINT (Stripe Press / POPEYE / Songti)
+     ========================================================= */
+  .t-editorial.light {
+    --font-ui: "Charter", "Iowan Old Style", Georgia, serif;
+    --font-cjk: "Songti SC", "STSong", serif;
+    --font-pinyin: "Avenir Next", -apple-system, sans-serif;
+    --font-gloss: "Iowan Old Style", Georgia, serif;
+    --gloss-style: italic;
+    --hanzi-weight: 700;
+    --kicker-track: 0.02em;
+    --kicker-case: none;
+
+    --bg: #FAF8F3;
+    --surface: #FFFFFF;
+    --ink: #182032;
+    --muted: #656E80;
+    --frame-border: #E5E0D5;
+    --track: #E5E0D5;
+    --chip-bg: #F1EDE4;
+
+    --accent: #1D4ED8;
+    --accent-ink: #FFFFFF;
+
+    --ok-bg: #EAF6F0;
+    --ok-fg: #0D7A56;
+    --ok-border: 1px solid #C6E7D7;
+    --ok-tile-bg: #F6FBF8;
+    --ok-tile-border: 1px solid #D3EAE0;
+    --ok-tile-py: #0D7A56;
+    --tile-shadow: none;
+
+    --warn-fg: #DC3545;
+    --warn-ink: #FFFFFF;
+    --warn-tile-bg: #FFF2F0;
+    --warn-tile-border: 1.5px solid #E87D86;
+    --warn-tile-py: #C42535;
+    --warn-tile-shadow: none;
+
+    --note-bg: #F8F6F0;
+    --note-border: 1px solid #E6E0D3;
+
+    --border-card: 1px solid #E4DFD4;
+    --border-sm: none;
+    --border-subtle: 1px solid #DFD9CC;
+    --shadow-card: 0 12px 34px rgba(24,32,50,0.06);
+    --shadow-xs: none;
+
+    --border-btn: 1px solid #D7D1C5;
+    --border-btn-pri: 1px solid #1D4ED8;
+    --border-btn-next: 1px solid #182032;
+    --btn-sec-bg: #FAF8F3;
+    --shadow-btn-sec: none;
+    --shadow-btn-pri: 0 4px 12px rgba(29,78,216,0.22);
+    --btn-next-bg: #182032;
+    --btn-next-ink: #FAF8F3;
+    --shadow-btn-next: none;
+
+    --kbd-bg: rgba(255,255,255,0.18);
+    --kbd-ink: #FFFFFF;
+    --kbd-border: rgba(255,255,255,0.35);
+
+    --tutor-bg: #FFFFFF;
+    --tutor-border: 1px solid #E4DFD4;
+    --tutor-shadow: 0 4px 16px rgba(24,32,50,0.04);
+
+    --r-card: 18px;
+    --r-tile: 12px;
+    --r-note: 12px;
+    --r-btn: 99px;
+    --r-pill: 99px;
+    --r-badge: 6px;
+    --r-tutor: 99px;
+    --tile-gap: 10px;
+  }
+
+  .t-editorial.dark {
+    --font-ui: "Charter", "Iowan Old Style", Georgia, serif;
+    --font-cjk: "Songti SC", "STSong", serif;
+    --font-pinyin: "Avenir Next", -apple-system, sans-serif;
+    --font-gloss: "Iowan Old Style", Georgia, serif;
+    --gloss-style: italic;
+    --hanzi-weight: 700;
+    --kicker-track: 0.02em;
+    --kicker-case: none;
+
+    --bg: #111624;
+    --surface: #182034;
+    --ink: #F4EFE6;
+    --muted: #98A3BC;
+    --frame-border: #25304A;
+    --track: #293552;
+    --chip-bg: #222C45;
+
+    --accent: #3E73F7;
+    --accent-ink: #FFFFFF;
+
+    --ok-bg: #13312A;
+    --ok-fg: #4ADEAC;
+    --ok-border: 1px solid #1E5346;
+    --ok-tile-bg: #192935;
+    --ok-tile-border: 1px solid #284254;
+    --ok-tile-py: #5CE5B8;
+    --tile-shadow: none;
+
+    --warn-fg: #FF6B78;
+    --warn-ink: #111624;
+    --warn-tile-bg: #361F2B;
+    --warn-tile-border: 1.5px solid #FF6B78;
+    --warn-tile-py: #FF8E98;
+    --warn-tile-shadow: none;
+
+    --note-bg: #141B2D;
+    --note-border: 1px solid #26324E;
+
+    --border-card: 1px solid #273452;
+    --border-sm: none;
+    --border-subtle: 1px solid #2D3B5C;
+    --shadow-card: 0 18px 44px rgba(0,0,0,0.38);
+    --shadow-xs: none;
+
+    --border-btn: 1px solid #303F62;
+    --border-btn-pri: 1px solid #4F83FF;
+    --border-btn-next: 1px solid #F4EFE6;
+    --btn-sec-bg: #202A42;
+    --shadow-btn-sec: none;
+    --shadow-btn-pri: 0 4px 16px rgba(79,131,255,0.28);
+    --btn-next-bg: #F4EFE6;
+    --btn-next-ink: #111624;
+    --shadow-btn-next: none;
+
+    --kbd-bg: rgba(255,255,255,0.2);
+    --kbd-ink: #FFFFFF;
+    --kbd-border: rgba(255,255,255,0.38);
+
+    --tutor-bg: #182034;
+    --tutor-border: 1px solid #273452;
+    --tutor-shadow: 0 8px 24px rgba(0,0,0,0.25);
+
+    --r-card: 18px;
+    --r-tile: 12px;
+    --r-note: 12px;
+    --r-btn: 99px;
+    --r-pill: 99px;
+    --r-badge: 6px;
+    --r-tutor: 99px;
+    --tile-gap: 10px;
+  }
+
+  /* =========================================================
+     THEME 4: COLOR BLOCK (NYT Connections / SF Rounded / Bright)
+     ========================================================= */
+  .t-blocks.light {
+    --font-ui: ui-rounded, "SF Pro Rounded", "Avenir Next", sans-serif;
+    --font-cjk: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-pinyin: ui-rounded, "SF Pro Rounded", sans-serif;
+    --font-gloss: ui-rounded, "SF Pro Rounded", sans-serif;
+    --gloss-style: normal;
+    --hanzi-weight: 700;
+    --kicker-track: 0.01em;
+    --kicker-case: none;
+
+    --bg: #F2F5FA;
+    --surface: #FFFFFF;
+    --ink: #182235;
+    --muted: #606E85;
+    --frame-border: #DCE3F0;
+    --track: #DFE6F2;
+    --chip-bg: #EBF0FA;
+
+    --accent: #3B5BDB;
+    --accent-ink: #FFFFFF;
+
+    --ok-bg: #C3F5D5;
+    --ok-fg: #0F6E3C;
+    --ok-border: none;
+    --ok-tile-bg: #D8FBE4;
+    --ok-tile-border: 2px solid #9AE6B4;
+    --ok-tile-py: #0F6E3C;
+    --tile-shadow: 0 3px 0 #9AE6B4;
+
+    --warn-fg: #F59F00;
+    --warn-ink: #182235;
+    --warn-tile-bg: #FFF0A6;
+    --warn-tile-border: 2px solid #F5B800;
+    --warn-tile-py: #8F5500;
+    --warn-tile-shadow: 0 3px 0 #F5B800;
+
+    --note-bg: #EEF3FF;
+    --note-border: 2px solid #D3E0FF;
+
+    --border-card: 2px solid #E1E8F5;
+    --border-sm: none;
+    --border-subtle: 1.5px solid #D5DEF0;
+    --shadow-card: 0 6px 0 #DCE4F2;
+    --shadow-xs: 0 2px 0 #2642B0;
+
+    --border-btn: 2px solid #D5DEF0;
+    --border-btn-pri: 2px solid #2642B0;
+    --border-btn-next: 2px solid #0C8A4B;
+    --btn-sec-bg: #F6F8FC;
+    --shadow-btn-sec: 0 3px 0 #D5DEF0;
+    --shadow-btn-pri: 0 4px 0 #2642B0;
+    --btn-next-bg: #16B364;
+    --btn-next-ink: #FFFFFF;
+    --shadow-btn-next: 0 4px 0 #0C8A4B;
+
+    --kbd-bg: rgba(255,255,255,0.22);
+    --kbd-ink: #FFFFFF;
+    --kbd-border: rgba(255,255,255,0.4);
+
+    --tutor-bg: #FFFFFF;
+    --tutor-border: 2px solid #DCE4F2;
+    --tutor-shadow: 0 3px 0 #DCE4F2;
+
+    --r-card: 24px;
+    --r-tile: 16px;
+    --r-note: 16px;
+    --r-btn: 15px;
+    --r-pill: 99px;
+    --r-badge: 10px;
+    --r-tutor: 18px;
+    --tile-gap: 10px;
+  }
+
+  .t-blocks.dark {
+    --font-ui: ui-rounded, "SF Pro Rounded", "Avenir Next", sans-serif;
+    --font-cjk: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-pinyin: ui-rounded, "SF Pro Rounded", sans-serif;
+    --font-gloss: ui-rounded, "SF Pro Rounded", sans-serif;
+    --gloss-style: normal;
+    --hanzi-weight: 700;
+    --kicker-track: 0.01em;
+    --kicker-case: none;
+
+    --bg: #141829;
+    --surface: #1D233A;
+    --ink: #F5F7FF;
+    --muted: #98A5C7;
+    --frame-border: #2B3454;
+    --track: #2B3454;
+    --chip-bg: #27304F;
+
+    --accent: #5C7CFA;
+    --accent-ink: #FFFFFF;
+
+    --ok-bg: #164432;
+    --ok-fg: #51F29E;
+    --ok-border: none;
+    --ok-tile-bg: #193A31;
+    --ok-tile-border: 2px solid #2A7A59;
+    --ok-tile-py: #63F5A9;
+    --tile-shadow: 0 3px 0 #102620;
+
+    --warn-fg: #FFD43B;
+    --warn-ink: #141829;
+    --warn-tile-bg: #453714;
+    --warn-tile-border: 2px solid #FFD43B;
+    --warn-tile-py: #FFE066;
+    --warn-tile-shadow: 0 3px 0 #A87900;
+
+    --note-bg: #232B47;
+    --note-border: 2px solid #344068;
+
+    --border-card: 2px solid #2C3658;
+    --border-sm: none;
+    --border-subtle: 1.5px solid #35416A;
+    --shadow-card: 0 6px 0 #0D101D;
+    --shadow-xs: 0 2px 0 #364FC7;
+
+    --border-btn: 2px solid #35416A;
+    --border-btn-pri: 2px solid #3B5BDB;
+    --border-btn-next: 2px solid #129955;
+    --btn-sec-bg: #262E4D;
+    --shadow-btn-sec: 0 3px 0 #0D101D;
+    --shadow-btn-pri: 0 4px 0 #364FC7;
+    --btn-next-bg: #20C975;
+    --btn-next-ink: #0C1F15;
+    --shadow-btn-next: 0 4px 0 #12874C;
+
+    --kbd-bg: rgba(255,255,255,0.22);
+    --kbd-ink: #FFFFFF;
+    --kbd-border: rgba(255,255,255,0.4);
+
+    --tutor-bg: #1D233A;
+    --tutor-border: 2px solid #2C3658;
+    --tutor-shadow: 0 3px 0 #0D101D;
+
+    --r-card: 24px;
+    --r-tile: 16px;
+    --r-note: 16px;
+    --r-btn: 15px;
+    --r-pill: 99px;
+    --r-badge: 10px;
+    --r-tutor: 18px;
+    --tile-gap: 10px;
+  }
+</style>
+</head>
+<body>
+
+  <header class="wb-bar">
+    <div class="wb-title">Visual Direction Bake-Off <span>Light + Dark · Zero Dev Telemetry</span></div>
+    <div class="wb-controls">
+      <div class="wb-group" id="themeGroup">
+        <button class="wb-btn active" data-filter="all">All 4</button>
+        <button class="wb-btn" data-filter="1">1 · Paper Press</button>
+        <button class="wb-btn" data-filter="2">2 · Studio Desk</button>
+        <button class="wb-btn" data-filter="3">3 · Editorial Print</button>
+        <button class="wb-btn" data-filter="4">4 · Color Block</button>
+      </div>
+      <div class="wb-group" id="cardGroup">
+        <button class="wb-btn active" data-card="speak">Speak Card</button>
+        <button class="wb-btn" data-card="teach">Onboard Name Card</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="canvas-wrap" id="mount"></main>
+
+<script>
+const THEMES = [
+  {
+    id: 1,
+    cls: "t-paper",
+    name: "1. Paper Press",
+    desc: "PostHog / Field Notes feel — warm cream cardstock, crisp ink borders, tactile press shadows, vermilion + marigold + emerald."
+  },
+  {
+    id: 2,
+    cls: "t-studio",
+    name: "2. Studio Desk",
+    desc: "Teenage Engineering / Braun hardware feel — matte warm aluminum, DIN + Hiragino geometry, unmistakable International Orange keycap."
+  },
+  {
+    id: 3,
+    cls: "t-editorial",
+    name: "3. Editorial Print",
+    desc: "Stripe Press / POPEYE literary feel — gallery ivory, Songti SC serif Hanzi + Charter serif, cobalt + cinnabar accents."
+  },
+  {
+    id: 4,
+    cls: "t-blocks",
+    name: "4. Color Block",
+    desc: "NYT Connections playful flat tiles — SF Pro Rounded, juicy pastel/jewel syllable blocks, chunky friendly buttons."
+  }
+];
+
+function renderStage(theme, mode) {
+  const modeLabel = mode === "light" ? "Light" : "Dark";
+  return `
+  <section class="stage-frame ${theme.cls} ${mode}">
+    <div class="stage-top">
+      <div class="stage-brand">
+        <span class="brand-mark">语</span>
+        <span>Mandarin · First Hello</span>
+      </div>
+      <div class="stage-meta">
+        <div class="progress-dots" aria-label="Card 4 of 5">
+          <span class="p-dot done"></span>
+          <span class="p-dot done"></span>
+          <span class="p-dot done"></span>
+          <span class="p-dot now"></span>
+          <span class="p-dot"></span>
+        </div>
+        <span class="mode-tag">${theme.name.split('. ')[1]} · ${modeLabel}</span>
+      </div>
+    </div>
+
+    <div class="stage-center">
+      <!-- CARD A: GRADED SPEAKING CARD -->
+      <article class="card card-speak">
+        <div class="card-head">
+          <span class="card-kicker">Say it out loud</span>
+          <span class="verdict-badge"><span class="verdict-dot"></span>5 of 6 solid</span>
+        </div>
+
+        <div class="phrase-zone">
+          <div class="syllable-row">
+            <div class="syl-tile">
+              <span class="syl-pinyin">nǐ</span>
+              <span class="syl-hanzi">你</span>
+              <span class="syl-tone-bar"></span>
+            </div>
+            <div class="syl-tile">
+              <span class="syl-pinyin">hǎo</span>
+              <span class="syl-hanzi">好</span>
+              <span class="syl-tone-bar"></span>
+            </div>
+            <span class="syl-punct">，</span>
+            <div class="syl-tile">
+              <span class="syl-pinyin">wǒ</span>
+              <span class="syl-hanzi">我</span>
+              <span class="syl-tone-bar"></span>
+            </div>
+            <div class="syl-tile">
+              <span class="syl-pinyin">jiào</span>
+              <span class="syl-hanzi">叫</span>
+              <span class="syl-tone-bar"></span>
+            </div>
+            <div class="syl-tile adjust">
+              <span class="syl-pinyin">dié</span>
+              <span class="syl-hanzi">迭</span>
+              <span class="syl-tone-bar"></span>
+            </div>
+            <div class="syl-tile">
+              <span class="syl-pinyin">gē</span>
+              <span class="syl-hanzi">戈</span>
+              <span class="syl-tone-bar"></span>
+            </div>
+          </div>
+          <div class="phrase-gloss">“Hello, my name is Diego.”</div>
+        </div>
+
+        <div class="coach-note">
+          <span class="coach-glyph">↗</span>
+          <div>
+            Really clear flow! Give <span class="coach-hl">迭 dié</span> a little upward lift at the end—like asking <strong>“huh?”</strong>—before holding <strong>gē</strong> flat and high.
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button class="btn btn-secondary" type="button">▶ Listen</button>
+          <button class="btn btn-primary" type="button">Hold <span class="kbd">Space</span> to retry</button>
+          <button class="btn btn-next" type="button">Next →</button>
+        </div>
+
+        <div class="card-foot">
+          <span>Compare: Ref → You</span>
+          <a class="quiet-link" href="#inspect">Inspect acoustics ▾</a>
+        </div>
+      </article>
+
+      <!-- CARD B: ONBOARDING / TEACH CARD -->
+      <article class="card card-teach">
+        <div class="card-head">
+          <span class="card-kicker">Your Chinese name</span>
+          <span class="verdict-badge"><span class="verdict-dot"></span>Pick one</span>
+        </div>
+
+        <div class="name-split">
+          <div class="name-option picked">
+            <span class="name-py">Dié · gē</span>
+            <span class="name-hanzi">迭戈</span>
+            <span class="name-desc">Standard transliteration used across Chinese media &amp; passports.</span>
+          </div>
+          <div class="name-option">
+            <span class="name-py">Dí · gē</span>
+            <span class="name-hanzi">笛歌</span>
+            <span class="name-desc">Poetic match: “flute” + “song” — warm, memorable, same rhythm.</span>
+          </div>
+        </div>
+
+        <div class="coach-note">
+          <span class="coach-glyph">语</span>
+          <div>
+            Tap either card to hear it aloud. Once you pick one, I’ll save it to your <strong>Lexicon</strong> and we’ll say your first full Mandarin intro together.
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button class="btn btn-secondary" type="button">▶ Hear both</button>
+          <button class="btn btn-primary" type="button">Use 迭戈 &amp; continue →</button>
+        </div>
+      </article>
+    </div>
+
+    <div class="tutor-bar">
+      <span class="tutor-prompt">Ask your Tutor anything… (“slower?”, “try ordering coffee next”)</span>
+      <span class="tutor-send">↵</span>
+    </div>
+  </section>`;
+}
+
+const mount = document.getElementById("mount");
+function renderAll(filter = "all") {
+  const list = filter === "all" ? THEMES : THEMES.filter(t => String(t.id) === String(filter));
+  mount.innerHTML = list.map(t => `
+    <div class="direction-block">
+      <div class="direction-header">
+        <h2>${t.name}</h2>
+        <p>${t.desc}</p>
+      </div>
+      <div class="pair-grid">
+        ${renderStage(t, "light")}
+        ${renderStage(t, "dark")}
+      </div>
+    </div>
+  `).join("");
+}
+
+// URL query support for headless Chrome screenshots
+const params = new URLSearchParams(location.search);
+if (params.get("shot") === "1") document.body.classList.add("shot-mode");
+if (params.get("card") === "teach") document.body.classList.add("show-teach");
+
+const initTheme = params.get("theme") || "all";
+renderAll(initTheme);
+
+document.querySelectorAll("#themeGroup .wb-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#themeGroup .wb-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderAll(btn.dataset.filter);
+  });
+});
+
+document.querySelectorAll("#cardGroup .wb-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#cardGroup .wb-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.body.classList.toggle("show-teach", btn.dataset.card === "teach");
+  });
+});
+</script>
+</body>
+</html>
