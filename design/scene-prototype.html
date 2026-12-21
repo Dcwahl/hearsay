@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene prototype: Soup, in the dark</title>
+<!-- Throwaway prototype of a "Scene" Card. Open the file directly; audio lives in scene-audio.js. -->
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ui: "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+  --cjk: "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --bg: #F5F1E6; --surface: #FFFDF8; --sub: #FAF5E8; --chip: #EDE6D6;
+  --ink: #1C1917; --muted: #524B42; --line: #1C1917; --soft: #CFC5B0; --shadow: #1C1917;
+  --accent: #F54E00; --cobalt: #2563EB; --cobalt-soft: #EBF2FF; --ok: #D9F7E4; --warn: #FFF3B0;
+}
+[data-theme="dark"] {
+  --bg: #1B1916; --surface: #25221E; --sub: #2E2A24; --chip: #332F28;
+  --ink: #F7F2E8; --muted: #B0A698; --line: #574F44; --soft: #433D35; --shadow: #0D0C0A;
+  --accent: #FF621F; --cobalt: #3B82F6; --cobalt-soft: #1B273D; --ok: #1A3A29; --warn: #3C3016;
+}
+body { background: var(--bg); color: var(--ink); font: 500 17px/1.6 var(--ui); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
+
+.page { max-width: 1180px; margin: 0 auto; padding: 24px 32px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+.left { position: sticky; top: 24px; align-self: start; }
+.frame { border: 2px solid var(--line); border-radius: 14px; box-shadow: 0 5px 0 var(--shadow); overflow: hidden; background: #14121C; }
+.frame svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 170px); }
+h1 { font-size: 24px; line-height: 1.25; font-weight: 800; }
+.head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.head h1 { margin-right: auto; }
+
+.btn { border: 2px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 3px 0 var(--shadow); padding: 9px 16px; font-weight: 700; font-size: 15px; }
+.btn:hover { background: var(--sub); }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
+.btn.go { background: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.go { color: #14110E; }
+.btn.small { font-size: 13px; padding: 5px 11px; }
+.btn:disabled { opacity: .45; cursor: default; }
+
+#story { padding-bottom: 45vh; min-height: 100vh; }
+#story > * { margin-bottom: 18px; scroll-margin: 24px 0 20vh; animation: in .3s ease-out; }
+@keyframes in { from { opacity: 0; transform: translateY(6px); } }
+.nar { max-width: 34em; }
+
+/* Chinese woven into the English, and words inside spoken lines: tap for meaning */
+.w { font-family: var(--cjk); font-weight: 600; border: 0; background: none; border-bottom: 2px dotted var(--muted); position: relative; line-height: 1.3; padding: 0 1px; }
+.w:hover, .w.open { background: var(--warn); }
+.w .tip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); background: var(--ink); color: var(--bg); font: 600 14px/1.35 var(--ui); padding: 6px 10px; border-radius: 7px; white-space: nowrap; z-index: 5; display: none; }
+.w.open .tip { display: block; }
+
+.say { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.say.you { grid-template-columns: 1fr auto; justify-items: end; }
+.say.you .play { order: 2; }
+.play { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); box-shadow: 0 2px 0 var(--shadow); display: grid; place-items: center; margin-top: 2px; }
+.play:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--shadow); }
+.play.on { background: var(--accent); color: #fff; }
+.play svg { width: 13px; height: 13px; fill: currentColor; margin-left: 2px; }
+.bubble { background: var(--surface); border: 2px solid var(--line); border-radius: 12px; padding: 10px 16px 12px; width: fit-content; }
+.you .bubble { background: var(--ok); }
+.who { font-size: 13px; font-weight: 600; color: var(--muted); }
+.zh { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 5px; font-size: 27px; font-weight: 600; font-family: var(--cjk); line-height: 1.3; }
+.zh .w { font-size: inherit; display: inline-flex; flex-direction: column; align-items: center; }
+.py { font: 600 14px/1.3 var(--ui); color: var(--muted); }
+.nopy .py { display: none; }
+.hid { font: 600 16px/1.5 var(--ui); color: var(--muted); }
+
+.ask { border-top: 2px solid var(--soft); padding-top: 16px; }
+.ask p { font-weight: 700; margin-bottom: 12px; }
+.opts { display: grid; gap: 10px; }
+.opt { text-align: left; border: 2px solid var(--line); border-radius: 11px; background: var(--surface); box-shadow: 0 3px 0 var(--shadow); padding: 11px 16px; display: flex; gap: 14px; align-items: center; font-weight: 600; }
+.opt:hover { background: var(--cobalt-soft); }
+.opt:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
+.opt .z { font: 600 22px/1.3 var(--cjk); }
+.key { font-size: 13px; font-weight: 700; color: var(--muted); border: 1.5px solid var(--soft); border-radius: 5px; min-width: 24px; text-align: center; }
+
+.tray { min-height: 66px; border: 2px dashed var(--soft); border-radius: 11px; padding: 9px; display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.tiles { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; min-height: 48px; }
+.tile { border: 2px solid var(--line); border-radius: 9px; background: var(--surface); box-shadow: 0 2px 0 var(--shadow); padding: 4px 13px; font: 600 22px/1.4 var(--cjk); }
+.tile:hover { background: var(--cobalt-soft); }
+
+.end { border: 2px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px 24px; }
+.end h2 { font-size: 20px; margin-bottom: 8px; }
+.end ul { list-style: none; margin: 14px 0 18px; display: grid; gap: 6px; }
+.end li .w { font-size: 20px; margin-right: 8px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* picture states */
+svg .lit, svg .torch, svg .glow, svg .people, svg .goods, svg .gloom { opacity: 0; transition: opacity .9s; }
+[data-pic="dark"] .gloom { opacity: .72; transition-duration: .1s; }
+[data-pic="torch"] .gloom { opacity: .55; }
+[data-pic="soup"] .gloom { opacity: .3; }
+[data-pic="soup"] .goods, [data-pic="lights"] .goods { opacity: 1; }
+[data-pic="start"] .lit0 { opacity: 1; }
+[data-pic="torch"] .torch, [data-pic="soup"] .torch { opacity: 1; }
+[data-pic="soup"] .glow { opacity: 1; }
+[data-pic="lights"] .lit, [data-pic="lights"] .people, [data-pic="lights"] .glow { opacity: 1; }
+.rain line { stroke: #8C93B8; stroke-width: 1.5; opacity: .45; animation: rain .9s linear infinite; }
+@keyframes rain { from { transform: translate(6px, -36px); } to { transform: translate(-6px, 36px); } }
+
+@media (max-width: 860px) { .page { grid-template-columns: 1fr; gap: 24px; padding: 16px; } .left { top: 0; background: var(--bg); padding-bottom: 12px; z-index: 6; } .frame svg { max-height: 34vh; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="left">
+    <div class="head">
+      <h1>Soup, in the dark</h1>
+      <button class="btn small" id="pyBtn" type="button" aria-pressed="true">Hide pinyin</button>
+      <button class="btn small" id="themeBtn" type="button">Dark</button>
+    </div>
+    <div class="frame" id="pic" data-pic="start">
+      <svg viewBox="0 0 520 440" role="img" aria-label="A rainy alley at night with two food stalls side by side" preserveAspectRatio="xMidYMid slice">
+        <rect width="520" height="440" fill="#1D1A2B"/>
+        <path d="M0 0H92V300H0ZM428 0H520V300H428Z" fill="#15131F"/>
+        <path d="M92 60H190V300H92ZM330 40H428V300H330Z" fill="#232036"/>
+        <g fill="#2E2A45"><path d="M112 90h22v28h-22zM150 90h22v28h-22zM112 140h22v28h-22zM350 74h22v28h-22zM388 74h22v28h-22zM388 124h22v28h-22z"/></g>
+        <rect y="300" width="520" height="140" fill="#100E18"/>
+        <!-- light -->
+        <g class="lit lit0"><circle cx="156" cy="206" r="112" fill="#F6B73C" opacity=".22"/><circle cx="364" cy="206" r="112" fill="#F6B73C" opacity=".22"/><ellipse cx="156" cy="372" rx="92" ry="16" fill="#F6B73C" opacity=".28"/><ellipse cx="364" cy="372" rx="92" ry="16" fill="#F6B73C" opacity=".28"/></g>
+        <!-- stall frames -->
+        <g stroke="#0B0A11" stroke-width="3" stroke-linejoin="round">
+          <g id="s1"><path d="M76 190V346M236 190V346" stroke-width="7"/><rect x="66" y="272" width="180" height="74" fill="#5B3A2E"/><path d="M56 196L76 150H236L256 196Z" fill="#8E3420"/><path d="M96 196L108 150H140L136 196ZM176 196L172 150H204L216 196Z" fill="#C9B994"/></g>
+          <g id="s2"><path d="M284 190V346M444 190V346" stroke-width="7"/><rect x="274" y="272" width="180" height="74" fill="#2F4A5B"/><path d="M264 196L284 150H444L464 196Z" fill="#23507A"/><path d="M304 196L316 150H348L344 196ZM384 196L380 150H412L424 196Z" fill="#C9B994"/></g>
+          <rect x="126" y="92" width="60" height="50" rx="4" fill="#3A3548"/><rect x="334" y="92" width="60" height="50" rx="4" fill="#3A3548"/>
+        </g>
+        <rect class="gloom" width="520" height="440" fill="#0C0A14"/>
+        <!-- signs, readable only once the power is back -->
+        <g class="lit" font-family="PingFang SC, Hiragino Sans GB, sans-serif" font-size="36" font-weight="700" text-anchor="middle"><rect x="128" y="94" width="56" height="46" rx="3" fill="#FFF3B0"/><rect x="336" y="94" width="56" height="46" rx="3" fill="#FFF3B0"/><text x="156" y="131" fill="#A33012">汤</text><text x="364" y="131" fill="#A33012">糖</text></g>
+        <g class="torch"><path d="M300 292L66 214V352Z" fill="#FFF3B0" opacity=".3"/></g>
+        <!-- people: two old sisters -->
+        <g class="people" stroke="#0B0A11" stroke-width="3" stroke-linejoin="round">
+          <path d="M176 272c0-26 10-36 26-36s26 10 26 36Z" fill="#4C6B53"/><circle cx="202" cy="222" r="16" fill="#E5B48E"/><path d="M186 220c0-24 32-24 32 0-8-8-24-8-32 0Z" fill="#E9E6E0"/><circle cx="202" cy="199" r="6" fill="#E9E6E0"/>
+          <path d="M300 272c0-20 8-28 22-28s22 8 22 28Z" fill="#B4477A"/><circle cx="322" cy="232" r="14" fill="#E5B48E"/><path d="M308 230c0-21 28-21 28 0-7-7-21-7-28 0Z" fill="#D8D4CC"/><circle cx="322" cy="211" r="5" fill="#D8D4CC"/>
+        </g>
+        <!-- pot + candy jars: hidden until the listening question is answered -->
+        <g class="goods" stroke="#0B0A11" stroke-width="3" stroke-linejoin="round"><path d="M96 240h60v32H96Z" fill="#8D93A0"/><path d="M90 240h72" stroke-width="6"/><path d="M364 244h22v28h-22zM394 244h22v28h-22z" fill="#C9D6DC"/><path d="M368 258h14v10h-14z" fill="#F54E00" stroke="none"/><path d="M398 256h14v12h-14z" fill="#E8A33B" stroke="none"/></g>
+        <g class="glow"><path d="M98 278h56" stroke="#F54E00" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke="#EDE6D6" stroke-width="3" stroke-linecap="round" opacity=".75"><path d="M112 230c-7-9 7-14 0-24M128 230c-7-9 7-14 0-24M144 230c-7-9 7-14 0-24"/></g></g>
+        <g class="torch"><circle cx="302" cy="292" r="8" fill="#FFFBE0"/></g>
+        <g class="rain" id="rain"></g>
+      </svg>
+    </div>
+  </div>
+  <main id="story" aria-live="polite"></main>
+</div>
+
+<script src="scene-audio.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s), story = $("#story"), pic = $("#pic");
+const G = { // word: [spoken pinyin, meaning]
+  "你好": ["ní hǎo", "hello"], "我叫": ["wǒ jiào", "my name is"], "小美": ["xiǎo měi", "Xiaomei, a name"], "迭戈": ["dié gē", "Diego"],
+  "姐姐": ["jiějie", "big sister"], "我": ["wǒ", "I"], "卖": ["mài", "to sell"], "汤": ["tāng", "soup"], "糖": ["táng", "candy, sugar"],
+  "要": ["yào", "to want"], "吗": ["ma", "makes it a yes/no question"], "鸡蛋": ["jīdàn", "egg"], "老师": ["lǎoshī", "teacher"],
+  "很": ["hén", "very"], "很好": ["hén hǎo", "very good"], "好吃": ["hǎochī", "tasty"], "吃糖": ["chī táng", "eat candy"],
+  "谢谢": ["xièxie", "thank you"], "再见": ["zàijiàn", "goodbye"], "飞机": ["fēijī", "airplane"], "银行": ["yínháng", "bank"],
+};
+const NAMES = { mei: "小美", sis: "姐姐", you: "You", voice: "A voice in the dark" };
+const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 0l11 6-11 6z"/></svg>';
+const heard = [];
+let audio = null, stopAudio = () => {};
+
+function play(key, btn) { // resolves when the clip ends, is replaced, or can't play
+  stopAudio();
+  return new Promise(done => {
+    const src = (window.CLIPS || {})[key];
+    if (!src) return done();
+    const a = audio = new Audio(src);
+    let over = false;
+    const fin = () => { if (over) return; over = true; a.pause(); btn && btn.classList.remove("on"); done(); };
+    stopAudio = fin;
+    a.onended = a.onerror = fin;
+    btn && btn.classList.add("on");
+    a.play().catch(fin);
+  });
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function add(html, cls, tag = "div") {
+  const e = document.createElement(tag);
+  e.className = cls; e.innerHTML = html; story.append(e);
+  e.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  return e;
+}
+const word = (w, py) => `<button class="w" type="button" data-w="${w}">${py ? `<span class="py">${G[w][0]}</span>` : ""}<span>${w}</span><span class="tip">${G[w][0]}: ${G[w][1]}</span></button>`;
+const nar = t => add(t.replace(/\{(.+?)\}/g, (_, w) => word(w)), "nar", "p");
+// "姐姐|卖|汤|。" -> tappable words + punctuation
+const zh = line => `<div class="zh" lang="zh">${line.split("|").map(t => G[t] ? word(t, true) : `<span>${t}</span>`).join("")}</div>`;
+
+async function say(who, line, { as = who, hide = false } = {}) {
+  const key = `${who}:${line.replaceAll("|", "")}`;
+  const body = `<div class="bubble"><div class="who">${NAMES[as]}</div>`;
+  const e = add(`<button class="play" type="button" aria-label="Play this line">${PLAY}</button>${body}${hide ? '<div class="hid">Too dark to see. Just listen.</div>' : zh(line)}</div>`, "say " + (who === "you" ? "you" : ""));
+  const b = e.querySelector(".play");
+  b.onclick = () => play(key, b);
+  heard.push(key);
+  await play(key, b);
+  return { reveal: () => { const h = e.querySelector(".hid"); if (h) h.outerHTML = zh(line); } };
+}
+function pick(btns) { // click or number keys / Enter
+  return new Promise(res => {
+    const onKey = ev => {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const i = ev.key === "Enter" && btns.length === 1 ? 0 : +ev.key - 1;
+      if (btns[i]) { ev.preventDefault(); end(i); }
+    };
+    const end = i => { document.removeEventListener("keydown", onKey); stopAudio(); res(i); };
+    btns.forEach((b, i) => b.onclick = () => end(i));
+    document.addEventListener("keydown", onKey);
+  });
+}
+async function next(label = "Continue") {
+  const e = add(`<button class="btn go" type="button">${label}</button>`, "next");
+  await pick([e.firstChild]); e.remove();
+}
+async function choose(q, opts, extra = "") {
+  const e = add(`<p>${q}</p><div class="opts">${opts.map((o, i) => `<button class="opt" type="button"><span class="key">${i + 1}</span><span class="${o.zh ? "z" : ""}">${o.zh || o.en}</span></button>`).join("")}</div>${extra}`, "ask");
+  const i = await pick([...e.querySelectorAll(".opt")]);
+  e.remove(); return i;
+}
+function build(q, words) {
+  const e = add(`<p>${q}</p><div class="tray" aria-label="Your reply"></div><div class="tiles">${words.map(w => `<button class="tile" type="button">${w}</button>`).join("")}</div><button class="btn go" type="button" disabled>Say it</button>`, "ask");
+  const tray = e.querySelector(".tray"), pool = e.querySelector(".tiles"), go = e.querySelector(".go");
+  e.querySelectorAll(".tile").forEach(t => t.onclick = () => {
+    (t.parentNode === pool ? tray : pool).append(t);
+    if (t.parentNode === tray) play("word:" + t.textContent);
+    go.disabled = !tray.children.length;
+  });
+  return new Promise(r => go.onclick = () => { stopAudio(); const s = [...tray.children].map(t => t.textContent); e.remove(); r(s); });
+}
+
+async function run() {
+  nar("Taipei, eleven at night, raining. You got off the {飞机} nine hours ago and have eaten one packet of crackers since.");
+  nar("The {银行} on the corner is shut. So is everything else, except two food stalls at the end of the alley.");
+  await next("Walk over");
+
+  pic.dataset.pic = "dark";
+  nar("You’re close enough to smell something good when, with a <em>clunk</em>, the power goes out. The whole street. You never got to read either sign.");
+  await wait(500);
+  nar("Then, from somewhere around your elbow:");
+  await say("mei", "你好|！", { as: "voice" });
+  await say("mei", "我叫|小美|。", { as: "voice" });
+  nar("The voice waits. It seems to be your turn.");
+  if (await choose("What do you say?", [{ zh: "我叫迭戈。" }, { zh: "再见！" }]) === 1) {
+    await say("you", "再见|！");
+    nar("You have said goodbye to someone you met four seconds ago. There is a delighted cackle in the dark. The voice does not leave. You try again.");
+  }
+  await say("you", "我叫|迭戈|。");
+  await say("mei", "你好|，|迭戈|！");
+  nar("Your stomach growls loudly enough to count as a reply. 小美 seems to understand completely. A flashlight clicks on and swings to the stall on the left, then back to the one 小美 is standing at.");
+  pic.dataset.pic = "torch";
+  await next("Listen");
+
+  const a = await say("mei", "姐姐|卖|汤|。", { hide: true });
+  const b = await say("mei", "我|卖|糖|。", { hide: true });
+  const hint = '<p style="margin:14px 0 0;font-weight:500;color:var(--muted)">Soup stays high and flat. Candy climbs. Replay either line as often as you like.</p>';
+  const who = await choose("You want soup. Who has it?", [{ en: "小美’s big sister, on the left" }, { en: "小美, right here" }], hint);
+  a.reveal(); b.reveal();
+  if (who === 1) {
+    nar("You hold out a hand to 小美. Something small lands in it, wrapped in paper. You eat it. It’s wonderful. It is also {糖}, and you are exactly as hungry as before.");
+    nar("小美 pats your arm and steers you to the left. “{汤},” says 小美, slowly, pointing the flashlight at a steaming pot.");
+    await play("word:汤");
+  } else {
+    nar("You turn left, toward the {汤}. Behind you 小美 sighs, a {糖} seller who has lost another customer to dinner.");
+  }
+  await next("Go to the soup");
+
+  pic.dataset.pic = "soup";
+  nar("Up close there’s a gas flame, a pot, and the shape of someone holding a ladle.");
+  await say("sis", "你好|！|要|汤|吗|？");
+  nar("The ladle hovers. You’ve never heard {要} before, but you have a guess, and the guess is <em>yes</em>.");
+  await choose("What do you say?", [{ zh: "要，谢谢！" }]);
+  await say("you", "要|，|谢谢|！");
+  nar("Soup happens. Then the ladle points at a bowl of something round and pale.");
+  await say("sis", "要|鸡蛋|吗|？");
+  if (await choose("What do you say?", [{ zh: "要，谢谢！" }, { zh: "我很好。" }]) === 1) {
+    await say("you", "我|很好|。");
+    nar("You meant “I’m good,” as in <em>no thanks</em>. What you said was “I am very well.”");
+    await say("sis", "很好|！");
+    nar("She’s glad to hear it. You get the egg.");
+  } else {
+    await say("you", "要|，|谢谢|！");
+    nar("In goes the egg.");
+  }
+  await next("Eat");
+
+  nar("You don’t speak for some time. The ladle leans in.");
+  await say("sis", "好吃|吗|？");
+  for (let tries = 0; ;) {
+    const s = await build("Tell her what’s delicious.", ["老师", "很", "鸡蛋", "好吃", "糖"]);
+    const j = s.join("");
+    if (j === "鸡蛋很好吃") {
+      await say("you", "鸡蛋|很|好吃|！"); await say("sis", "谢谢|！");
+      nar("You can hear the smile."); break;
+    }
+    if (j === "老师很好吃") {
+      await say("you", "老师|很|好吃|！");
+      nar("Silence. You have announced that the teacher is delicious. The ladle is withdrawn to a safe distance.");
+    } else if (j === "糖很好吃") {
+      await say("you", "糖|很|好吃|！");
+      nar("From the next stall, a whoop of triumph. From behind the soup, nothing at all. Perhaps mention something that’s <em>in</em> the bowl.");
+    } else if (j === "很好吃" || j === "好吃") {
+      nar("She nods. Obviously. But <em>what</em> is? Put the food first.");
+    } else nar("The ladle tilts, like a dog hearing a new word. Food first, then “very tasty.”");
+    if (++tries === 3) { nar("小美 whispers the answer in your ear."); await say("you", "鸡蛋|很|好吃|！"); await say("sis", "谢谢|！"); break; }
+  }
+  await next();
+
+  pic.dataset.pic = "lights";
+  nar("<em>Clunk.</em> The lights come back, and so do the signs: {汤} on the left, {糖} on the right.");
+  await wait(700);
+  nar("小美, whom you had put at about nine years old, is about seventy. Her {姐姐} is older still, and already ladling soup for somebody else.");
+  await say("mei", "吃糖|！");
+  nar("She folds a sweet into your hand. This doesn’t appear to be a question.");
+  await choose("What do you say?", [{ zh: "谢谢！再见！" }]);
+  await say("you", "谢谢|！"); await say("you", "再见|！");
+  await say("mei", "再见|！");
+  await next("The end");
+
+  const e = add(`<h2>You bought dinner in the dark.</h2><p>Two words were new tonight. Everything else in Chinese was made from words you’d already met, plus 小美’s name.</p>
+    <ul><li>${word("要")}to want</li><li>${word("吗")}turns a sentence into a yes/no question</li></ul>
+    <div class="row"><button class="btn go" id="again" type="button">Hear the whole conversation</button><button class="btn" id="redo" type="button">Start over</button></div>`, "end");
+  let on = false;
+  $("#redo").onclick = () => { scrollTo(0, 0); location.reload(); };
+  $("#again").onclick = async ev => {
+    if (on) { on = false; stopAudio(); return; }
+    on = true; ev.target.textContent = "Stop";
+    for (const k of heard) { if (!on) break; await play(k); if (on) await wait(350); }
+    on = false; ev.target.textContent = "Hear the whole conversation";
+  };
+}
+
+document.addEventListener("click", ev => { // word taps: meaning + sound
+  const w = ev.target.closest(".w");
+  document.querySelectorAll(".w.open").forEach(x => x !== w && x.classList.remove("open"));
+  if (w && w.classList.toggle("open")) play("word:" + w.dataset.w);
+});
+$("#pyBtn").onclick = ev => { const off = document.body.classList.toggle("nopy"); ev.target.textContent = off ? "Show pinyin" : "Hide pinyin"; ev.target.setAttribute("aria-pressed", String(!off)); };
+$("#themeBtn").onclick = ev => { const d = document.documentElement.dataset; d.theme = d.theme === "dark" ? "light" : "dark"; ev.target.textContent = d.theme === "dark" ? "Light" : "Dark"; };
+$("#rain").innerHTML = Array.from({ length: 46 }, (_, i) => { const x = (i * 67) % 520, y = (i * 113) % 420; return `<line x1="${x}" y1="${y}" x2="${x - 4}" y2="${y + 17}" style="animation-delay:${-(i % 9) / 10}s"/>`; }).join("");
+history.scrollRestoration = "manual";
+run();
+</script>
+</body>
+</html>
