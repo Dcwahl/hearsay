@@ -1,4 +1,4 @@
-# Product Charter
+# Hearsay: Product Charter
 
 > **Turn the AI subscription you already pay for into a private language tutor with real ears, a voice, and a whiteboard—running locally on your laptop.**
 

@@ -1,5 +1,5 @@
 [project]
-name = "pronunciation-loop"
+name = "hearsay-tutor"
 version = "0.1.0"
 description = "Local real-time pronunciation + tone grading spike for Mandarin (cmn) and Brazilian Portuguese (pt-br)"
 requires-python = ">=3.11,<3.14"

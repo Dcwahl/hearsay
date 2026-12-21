@@ -1,6 +1,10 @@
-# Pronunciation Loop
+# Hearsay
 
-Local, ~$0 real-time pronunciation + tone grading for **Mandarin (`cmn`)** and **Brazilian
+**A language tutor that runs on your laptop and the AI subscription you already have.** An LLM plans each
+session from what you know; local models listen to how you say it. (Formerly *Pronunciation Loop*; the
+folder and the MCP server still use `pronunciation-loop`.)
+
+Under the hood: local, ~$0 real-time pronunciation + tone grading for **Mandarin (`cmn`)** and **Brazilian
 Portuguese (`pt-br`)**. Hold Space, say the phrase, get a phone-by-phone diff, Mandarin tone
 grades and a pitch overlay ~100–200 ms after you let go. v2 adds **lesson decks** (7 card
 types: teach, listen-and-pick, chunk building, shadowing, speaking from memory, blind minimal
@@ -116,7 +120,7 @@ back in the terminal: pick "Yes, don't ask again" on the first prompt of each to
 .venv/bin/python scripts/verify_phase1.py       # Spine, input_choice, explain + Notes, Lexicon/Leitner, MCP tools, Stage UI, speed, skills, Home Base/Trail
 ```
 
-`verify_phase1.py` (**61/61 pass**, ~11 s): all 111 Spine items validate with 0 OOV; `input_choice`
+`verify_phase1.py` (**64/64 pass**, ~11 s): all 111 Spine items validate with 0 OOV; `input_choice`
 validation, TTS pre-warm and `card_results` round trip; Leitner box climb / not-due guard / miss →
 shaky / `due_today` with an injected clock; `get_learner_state` + `save_learner_note` over the real
 MCP bridge; auto-capture from card completions; test traffic never touches `data/learner.db`; `GET /`

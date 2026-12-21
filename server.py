@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pronunciation loop: resident model server on http://127.0.0.1:8787
+"""Hearsay: resident model server on http://127.0.0.1:8787
 
     .venv/bin/python server.py            (or ./run.sh)
 
@@ -172,7 +172,7 @@ async def lifespan(_app):
     print("[server] stopped", flush=True)
 
 
-app = FastAPI(title="pronunciation-loop", lifespan=lifespan)
+app = FastAPI(title="Hearsay", lifespan=lifespan)
 
 
 async def startup():

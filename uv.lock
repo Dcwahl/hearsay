@@ -1303,7 +1303,7 @@ wheels = [
 ]
 
 [[package]]
-name = "pronunciation-loop"
+name = "hearsay-tutor"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
