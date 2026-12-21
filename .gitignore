@@ -4,3 +4,4 @@ __pycache__/
 cache/
 recordings/
 .DS_Store
+data/

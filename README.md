@@ -5,7 +5,14 @@ Portuguese (`pt-br`)**. Hold Space, say the phrase, get a phone-by-phone diff, M
 grades and a pitch overlay ~100–200 ms after you let go. v2 adds **lesson decks** (7 card
 types: teach, listen-and-pick, chunk building, shadowing, speaking from memory, blind minimal
 pairs, sandboxed custom widgets) and an in-browser **Coach Bar**: an LLM coach attached over MCP
-builds each round from your results and you never leave the browser. See `SPEC.md` / `SPEC_V2.md`.
+builds each round from your results and you never leave the browser. Phase 1 rebuilds the page as
+one **Stage** (Paper Press design, light/dark), adds an `input_choice` Card, and a persistent
+**Lexicon** (Leitner review) + starter **Spine** the Tutor reads at session start. Phase 1B adds an
+`explain` Card (a 30-second concept mini-lesson saved to **Lexicon → Notes**), one global playback
+speed (0.75× · 1× · 1.2×) and level-aware novice pacing. Phase 1C adds **Home Base** (a calm
+Tea Table desk you land on and return to after each round) and the **Paper Trail** (the Spine as a
+winding path). See `CHARTER.md`, `SPEC.md` / `SPEC_V2.md` / `SPEC_PHASE1.md` / `SPEC_PHASE1B.md` /
+`SPEC_PHASE1C.md`.
 
 ## Run
 
@@ -18,17 +25,32 @@ First start downloads `facebook/wav2vec2-xlsr-53-espeak-cv-ft` (~1.2 GB). Needs 
 `espeak-ng` (`/opt/homebrew/lib/libespeak-ng.dylib`) and network access for reference audio
 (free `edge-tts`, cached in `cache/` after the first fetch).
 
-In the browser: **Calibrate pitch (5s)** once (sets your baseline so tones are judged relative
-to *your* voice). The sidebar has three modes:
+In the browser you land on **Home Base**: a desk scene (your latest solid word in the notebook,
+which opens the Lexicon; your name stamp; a teacup, espresso cup or a keepsake your Tutor drew;
+daylight in Light mode, a late-night desk in Dark) with **▶ Sit down & practice** (resumes a paused
+round, else asks the Tutor for today's session, or with no Tutor starts a self-practice round from
+your Lexicon / the Spine), **Open notebook** and **Trail** (tap any stop to practice it; nothing is
+locked). Rounds the Tutor sets out while you're on the desk wait there as *Ready*; the round summary's
+**Back to desk** returns you with one line of what changed (`✓ Round complete — +3 chunks · …`).
+The 语 brand goes back to the desk from anywhere. Keys on the desk: **Enter** sit down · **T** trail
+· **L** notebook · **/** ask.
 
-* **Decks** — coach decks (live, `LIVE` badge) and 3 built-in demo decks that work without any LLM:
-  *Padaria Morning* (pt-br, mixed), *Café Counter* (cmn, ear-first), *Meeting Someone* (pt-br,
-  Pimsleur-style recall). Each card shows its own keys; `Enter` advances, `←` goes back, the pills
-  jump anywhere, and a round summary ends each deck.
-* **Phrases** / **Pairs** — the v1 drill lists: **R** reference · **hold Space** record ·
-  **P** your take · **D** reference → you · **←/→** next · **T** random target (pairs).
+On the **Stage**, one Card at a time. The top bar has the round's progress dots, the
+**speed pill** (1× → 1.2× → 0.75×, used by every audio button; 0.75× plays the natural slow TTS take,
+1.2× speeds up the normal take with pitch preserved), **Lexicon (N)** (*Words*: your auto-tracked
+words; *Notes*: every concept an `explain` Card taught, with its audio examples; plus the starter
+Spine: tap a cluster to ask the Tutor for it), ☾/☀ theme and ⚙ (language, voice, speed,
+**Calibrate my voice**, Dev mode); the dots, speed pill and Lexicon button only show on the Stage.
+With no Tutor connected a first-time desk offers **Start 2-minute intro** (built-in demo decks:
+*Café Counter* cmn, *Padaria Morning* and *Meeting Someone* pt-br). Speaking Cards show syllable/word tiles, a plain verdict
+("5 of 6 solid" / "Try again") and one cue; **Inspect acoustics ▾** holds the pitch overlay, IPA and
+GOP, and latency only appears in Dev mode. Keys: **hold Space** record · **R** listen · **D** model →
+you · **P** your take · **S** cycle speed · **Enter** next · **←** back · **L** Lexicon · **/** Tutor Bar (no hotkey fires
+while you type; **Esc** hands the keyboard back).
 
-**/** focuses the Coach Bar; while you type there no hotkey fires, **Esc** hands the keyboard back.
+Everything a finished Card touches lands in `data/learner.db` (gitignored): seen/passed/missed,
+Leitner box 0–4 (intervals 0/1/3/7/21 days), and the last issue (e.g. *T2 heard as T3 on 迭*). A pass
+only moves the box when the item is due, so drilling it again the same day doesn't fake "solid".
 
 ## Connect an LLM coach (MCP)
 
@@ -39,7 +61,13 @@ to *your* voice). The sidebar has three modes:
 | `push_deck_and_wait(lang, title, cards, coach_intro, style_tag, quick_replies, timeout_s=40)` | show a deck, then long-poll the learner |
 | `wait_for_learner(timeout_s=40)` | keep waiting (call again silently on `still_working`) |
 | `send_coach_message(text, quick_replies, wait=True)` | reply in the Coach Bar without replacing the deck |
+| `get_learner_state(lang)` | compact briefing: profile (incl. `level`), stats, `due_today`, `recurring_weaknesses`, `concepts_covered`, `spine.next_cluster` |
+| `save_learner_note(lang, profile, items, concepts)` | store profile facts (name, level, Chinese name) / add Lexicon items / save concept Notes |
+| `debug_trace(limit=40, kind, since)` | debugging only: server-vs-browser state + the newest browser trace events |
 | `get_recent_attempts`, `get_phoneme_weaknesses`, `push_shadowing_drill`, `push_minimal_pair` | v1, unchanged |
+
+Tutor playbooks: `skills/onboard/SKILL.md` (first session: name + level → pick a Chinese name by ear →
+warm-up; novices get the tones `explain` Card and 2–4 syllable shadows first) and `skills/daily-loop/SKILL.md` (due/shaky review + next Spine chunks in one 5–6 Card deck).
 
 The loop: `push_deck_and_wait` → `still_working` (40 s, under the MCP call timeout; carries what
 you did since the coach last checked and how long you've been idle) → `wait_for_learner` … →
@@ -85,7 +113,19 @@ back in the terminal: pick "Yes, don't ask again" on the first prompt of each to
 .venv/bin/python scripts/verify_pipeline.py     # v1 gates; uses the running server or starts one
 .venv/bin/python scripts/verify_v2.py           # runs the v1 gates, then the v2 checks (--skip-v1: v2 only)
 .venv/bin/python scripts/verify_v3.py           # runs v1 + v2, then the v3 checks (--skip-v2: v3 only)
+.venv/bin/python scripts/verify_phase1.py       # Spine, input_choice, explain + Notes, Lexicon/Leitner, MCP tools, Stage UI, speed, skills, Home Base/Trail
 ```
+
+`verify_phase1.py` (**61/61 pass**, ~11 s): all 111 Spine items validate with 0 OOV; `input_choice`
+validation, TTS pre-warm and `card_results` round trip; Leitner box climb / not-due guard / miss →
+shaky / `due_today` with an injected clock; `get_learner_state` + `save_learner_note` over the real
+MCP bridge; auto-capture from card completions; test traffic never touches `data/learner.db`; `GET /`
+serves the Paper Press tokens, no legacy tabs, latency only behind Dev mode. Phase 1C adds: the
+1× → 1.2× → 0.75× speed cycle and a Stage-only speed pill; Home Base + Trail containers and copy; the
+desk keepsake SVG sanitizer (keeps shapes, rejects `<script>` / `<use>` / oversized, strips `on*`,
+`href`, `url()`) and `has_desk_doodle` instead of raw SVG in the Tutor briefing; a deck B pushed right
+after deck A finished never sees A's `deck_completed`; `/api/tts` with `ui=1` and learner trace events
+reset `idle_s`; the offline self-practice round (`POST /api/deck/local`).
 
 `PL_URL=http://127.0.0.1:8788` points any of them at another server instance.
 
@@ -186,14 +226,35 @@ Calibrated values (chosen on native TTS, see verify output):
 | `PL_THREADS` | `min(8, cores)` | torch CPU threads |
 | `PL_URL` | `http://127.0.0.1:8787` | where `mcp_server.py` and the verify scripts find the server |
 | `PL_SESSION_FILE` | `recordings/session/coach_state.json` | pushed decks, progress and coach chat |
+| `PL_LEXICON_DB` | `data/learner.db` | the learner's Lexicon + profile (SQLite); `PL_TEST=1` keeps it in memory |
+
+## Debugging
+
+The page always streams a small event trace to the local server (in memory, last 2000 events,
+never persisted or sent anywhere): Card open/close, every audio play (`play_id`, generation, how it
+ended), recording, scored takes, button/shortcut actions (never typed letters), Tutor sends and JS
+errors, each batch carrying the page's state snapshot.
+
+```bash
+curl -s '127.0.0.1:8787/api/debug/state' | python3 -m json.tool          # server view vs. browser snapshot
+curl -s '127.0.0.1:8787/api/debug/trace?limit=40&kind=play_start,play_end'  # newest events (since=<seq> for newer)
+```
+
+**Dev mode** (⚙) adds a corner tag on every Card (`teach · deck-ab12 #0`), latency in Inspect, and
+auto-reload: saving anything in `web/` reloads the page onto the same Card (held while recording,
+scoring, or typing to the Tutor). Python changes still need a server restart.
 
 ## Layout (beyond SPEC §3)
 
 * `deck.py` — v2 deck schema: validation, annotation, TTS pre-warm list, compact results for the coach
 * `drills/demo_decks.json` — the 3 built-in demo decks
-* `web/` — `index.html` (markup + styles), `core.js` (mic, playback, scoring, renderers),
-  `practice.js` (Phrases/Pairs), `deck.js` (deck runner, 7 cards, widget bridge, summary),
-  `coach.js` (Coach Bar), `main.js` (keyboard guard, SSE, boot)
+* `web/` — `index.html` (Paper Press tokens, styles, Stage shell), `core.js` (mic, playback,
+  scoring, tiles / verdict / cue / Inspect helpers), `deck.js` (Card runner, 8 Cards, widget bridge,
+  summary, welcome), `coach.js` (Tutor Bar), `lexicon.js` (Lexicon & Spine drawer), `main.js`
+  (theme, ⚙ settings, keyboard guard, SSE, boot)
+* `lexicon.py` — learner store (SQLite): Leitner scheduling, auto-capture, `state()` briefing
+* `spines/cmn_starter.json` — Mandarin Survival Spine: 8 clusters, 111 hanzi chunks with reading + gloss
+* `skills/` — Tutor playbooks (`onboard`, `daily-loop`)
 * `recordings/session/coach_state.json` — pushed decks, per-card progress and the coach chat
   (survives restarts and reloads; delete it to start fresh)
 * `engine/audio.py` — decode / trim / WAV helpers; `engine/score.py` — Engine A+B orchestration

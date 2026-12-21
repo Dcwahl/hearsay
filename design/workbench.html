@@ -19,6 +19,7 @@
     --bg: #F5F1E6;
     --surface: #FFFDF8;
     --surface-sub: #FAF5E8;
+    --study-bg: #FBF7EC;
     --chip-bg: #EDE6D6;
     --track: #E3DAC8;
 
@@ -33,10 +34,12 @@
     --accent: #F54E00;
     --accent-hover: #DE4600;
     --accent-ink: #FFFFFF;
+    --accent-soft: #FFF0E8;
 
     --cobalt: #2563EB;
     --cobalt-hover: #1D4ED8;
     --cobalt-ink: #FFFFFF;
+    --cobalt-soft: #EBF2FF;
 
     --ok-fg: #117A43;
     --ok-bg: #D9F7E4;
@@ -61,6 +64,7 @@
     --r-badge: 7px;
 
     --shadow-card: 0 5px 0 var(--shadow-ink);
+    --shadow-study: 0 3px 0 var(--border-soft);
     --shadow-btn: 0 3px 0 var(--shadow-ink);
     --shadow-xs: 0 2px 0 var(--shadow-ink);
     --shadow-warn: 0 3px 0 var(--accent);
@@ -77,6 +81,7 @@
     --bg: #1B1916;
     --surface: #25221E;
     --surface-sub: #2E2A24;
+    --study-bg: #211E1A;
     --chip-bg: #332F28;
     --track: #3B362E;
 
@@ -89,10 +94,12 @@
     --accent: #FF621F;
     --accent-hover: #FF763B;
     --accent-ink: #14110E;
+    --accent-soft: #362219;
 
     --cobalt: #3B82F6;
     --cobalt-hover: #60A5FA;
     --cobalt-ink: #FFFFFF;
+    --cobalt-soft: #1B273D;
 
     --ok-fg: #4ADE80;
     --ok-bg: #1A3A29;
@@ -108,6 +115,7 @@
     --err-text: #FCA5A5;
 
     --shadow-card: 0 5px 0 var(--shadow-ink);
+    --shadow-study: 0 3px 0 #110F0D;
     --shadow-btn: 0 3px 0 var(--shadow-ink);
     --shadow-xs: 0 2px 0 var(--shadow-ink);
     --shadow-warn: 0 3px 0 var(--accent);
@@ -274,7 +282,23 @@
     display: flex;
     flex-direction: column;
     gap: 18px;
+    position: relative;
+    overflow: hidden;
   }
+  .card.study {
+    background: var(--study-bg);
+    border: var(--bw-sm) solid var(--border-soft);
+    box-shadow: var(--shadow-study);
+  }
+  .card.turn { padding-top: 26px; }
+  .card.turn::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 5px;
+    background: var(--cobalt);
+  }
+  .card.turn.turn-speak::before { background: var(--accent); }
 
   .card-head {
     display: flex;
@@ -302,6 +326,9 @@
     background: var(--chip-bg);
     color: var(--ink);
   }
+  .pill.study { border-color: var(--border-soft); color: var(--muted); font-weight: 800; }
+  .pill.turn-pick { background: var(--cobalt-soft); color: var(--cobalt); border-color: var(--cobalt); font-weight: 800; }
+  .pill.turn-speak { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 800; }
   .pill.ok {
     background: var(--ok-bg);
     color: var(--ok-fg);
@@ -373,6 +400,20 @@
   .btn-sm:active {
     transform: translateY(1.5px);
     box-shadow: 0 0.5px 0 var(--shadow-ink);
+  }
+  .btn-speed-slow {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border-color: var(--border-ink);
+  }
+  .btn-speed-fast {
+    background: var(--cobalt);
+    color: var(--cobalt-ink);
+    border-color: var(--shadow-ink);
+  }
+  .btn-speed-fast:hover {
+    background: var(--cobalt-hover);
+    color: var(--cobalt-ink);
   }
   .btn-grow { flex: 1; }
   .btn:disabled {
@@ -573,19 +614,38 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
   }
+  .play-pip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 99px;
+    background: var(--chip-bg);
+    border: 1px solid var(--border-soft);
+    color: var(--ink);
+    font-size: 9px;
+    line-height: 1;
+    padding-left: 1px;
+  }
   .chunk-chip {
-    background: var(--surface-sub);
-    border: var(--bw-sm) solid var(--border-ink);
+    background: var(--surface);
+    border: var(--bw-sm) solid var(--border-soft);
     border-radius: var(--r-btn);
-    box-shadow: var(--shadow-xs);
-    padding: 10px 6px;
+    padding: 10px 6px 9px;
     text-align: center;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 2px;
     cursor: pointer;
+    transition: background 0.1s, border-color 0.1s;
   }
-  .chunk-chip:hover { background: var(--chip-bg); }
+  .chunk-chip .play-pip { margin-bottom: 3px; }
+  .chunk-chip:hover { background: var(--chip-bg); border-color: var(--border-ink); }
+  .chunk-chip.sel { background: var(--warn-bg); border-color: var(--border-ink); box-shadow: var(--shadow-xs); }
+  .chunk-chip.sel .play-pip { background: var(--ink); color: var(--surface); border-color: var(--ink); }
   .chunk-py { font-size: 12px; font-weight: 700; color: var(--ok-fg); }
   .chunk-hz { font-family: var(--font-cjk); font-size: 22px; font-weight: 700; }
   .chunk-en { font-size: 11.5px; color: var(--muted); font-weight: 600; }
@@ -660,40 +720,68 @@
     background: var(--surface-sub);
     border: var(--bw-sm) solid var(--border-soft);
   }
+  .pick-lead {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--cobalt);
+    letter-spacing: 0.02em;
+    margin-bottom: -10px;
+  }
   .opt-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
   .opt-btn {
-    padding: 14px 14px;
+    padding: 13px 13px;
     border-radius: var(--r-tile);
     border: var(--bw) solid var(--border-ink);
     background: var(--surface);
     box-shadow: var(--shadow-btn);
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    align-items: center;
+    gap: 11px;
     cursor: pointer;
     text-align: left;
     color: var(--ink);
     font-family: var(--font-ui);
-    transition: transform 0.06s, box-shadow 0.06s;
+    transition: transform 0.06s, box-shadow 0.06s, background 0.1s;
   }
+  .opt-btn:hover { background: var(--cobalt-soft); }
   .opt-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow-ink); }
   .opt-btn.correct { background: var(--ok-tile); border-color: var(--ok-fg); }
   [data-theme="light"] .opt-btn.correct { border-color: var(--border-ink); }
   .opt-btn.wrong { background: var(--warn-bg); border-color: var(--warn-fg); }
   [data-theme="light"] .opt-btn.wrong { border-color: var(--border-ink); }
+  .radio-ring {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 2px solid var(--border-ink);
+    background: var(--surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .opt-btn.correct .radio-ring { border-color: var(--ok-fg); }
+  .opt-btn.correct .radio-ring::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok-fg); }
+  .opt-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .opt-top {
-    width: 100%;
     display: flex;
     align-items: baseline;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 7px;
   }
-  .opt-hz { font-family: var(--font-cjk); font-size: 24px; font-weight: 700; }
-  .opt-py { font-size: 13px; font-weight: 700; color: var(--muted); }
+  .opt-hz { font-family: var(--font-cjk); font-size: 22px; font-weight: 700; line-height: 1.15; }
+  .opt-py { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .opt-btn .kbd {
+    background: var(--kbd-sec-bg);
+    color: var(--kbd-sec-ink);
+    border-color: var(--kbd-sec-border);
+    align-self: flex-start;
+    flex-shrink: 0;
+  }
   .opt-en { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 
   /* =====================================================================
@@ -891,8 +979,94 @@
   }
 
   /* =====================================================================
+     CARD 7: EXPLAIN (MINI-LESSON / CONCEPT INDEX CARD)
+     ===================================================================== */
+  .explain-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .explain-sec h4 {
+    font-size: 13.5px;
+    font-weight: 800;
+    margin-bottom: 3px;
+  }
+  .explain-sec p {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+  .ex-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .ex-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: var(--r-btn);
+    border: var(--bw-sm) solid var(--border-soft);
+    background: var(--surface);
+    cursor: pointer;
+    text-align: left;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    transition: background 0.1s, border-color 0.1s;
+  }
+  .ex-chip:hover { background: var(--chip-bg); border-color: var(--border-ink); }
+  .ex-chip:active { transform: translateY(1px); }
+  .ex-chip .play-pip { width: 26px; height: 26px; font-size: 10px; }
+  .ex-body { flex: 1; min-width: 0; }
+  .ex-hz { font-family: var(--font-cjk); font-size: 20px; font-weight: 700; line-height: 1.1; }
+  .ex-py { font-size: 12px; font-weight: 700; color: var(--accent); }
+  .ex-en { font-size: 11.5px; color: var(--muted); }
+
+  /* =====================================================================
      SECTION 4: LEXICON & SPINE DRAWER PREVIEW
      ===================================================================== */
+  .seg-tabs {
+    display: inline-flex;
+    background: var(--chip-bg);
+    border: var(--bw-sm) solid var(--border-ink);
+    border-radius: var(--r-badge);
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg-tab {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .seg-tab.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 0 var(--border-soft);
+  }
+  .note-item {
+    padding: 11px 13px;
+    border-radius: var(--r-btn);
+    background: var(--surface-sub);
+    border: var(--bw-sm) solid var(--border-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .note-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .note-title { font-size: 13.5px; font-weight: 800; }
+  .note-sum { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
   .stat-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1068,7 +1242,7 @@
             <span class="brand-mark">语</span>
             <span>Mandarin · Ordering Drinks</span>
           </div>
-          <div style="display:flex; align-items:center; gap:10px;">
+          <div style="display:flex; align-items:center; gap:8px;">
             <div class="progress-dots">
               <span class="p-dot done"></span>
               <span class="p-dot done"></span>
@@ -1076,6 +1250,7 @@
               <span class="p-dot"></span>
               <span class="p-dot"></span>
             </div>
+            <button class="btn btn-sm" id="stageSpeedBtn" type="button" title="Global playback speed (click to cycle 1× · 1.2× · 0.75×)">1×</button>
             <button class="btn btn-sm" type="button">Lexicon (18)</button>
             <button class="btn btn-sm" type="button">☾</button>
           </div>
@@ -1093,19 +1268,19 @@
          ============================================================ -->
     <section id="cards">
       <div class="section-head">
-        <h2>3. The 6 Canonical Cards</h2>
-        <p>Every learning moment—beginner reps, onboarding, or constrained conversation—is a Card placed on the Stage by the Tutor.</p>
+        <h2>3. The Canonical Cards</h2>
+        <p>Two unmistakable postures: <strong>Study</strong> cards sit flat on warm paper with circular <strong>▶</strong> audio tiles; <strong>Your turn</strong> cards rise with a cobalt/vermilion top bar and radio-ring choice tiles.</p>
       </div>
 
       <div class="grid-2">
 
         <!-- CARD 1: TEACH -->
         <div class="spec-col">
-          <div class="spec-label"><span>Card 1 · Teach a Chunk</span><span class="spec-code">type: "teach"</span></div>
-          <article class="card">
+          <div class="spec-label"><span>Card 1 · Teach a Chunk (Study posture)</span><span class="spec-code">type: "teach"</span></div>
+          <article class="card study">
             <div class="card-head">
               <span class="kicker">New chunk</span>
-              <span class="pill">Ordering Drinks</span>
+              <span class="pill study">Study</span>
             </div>
             <div class="hero-phrase">
               <span class="hero-py">wǒ yào yì bēi kāfēi</span>
@@ -1113,10 +1288,10 @@
               <span class="hero-gloss">“I’d like a cup of coffee.”</span>
             </div>
             <div class="chunk-grid">
-              <div class="chunk-chip"><span class="chunk-py">wǒ</span><span class="chunk-hz">我</span><span class="chunk-en">I</span></div>
-              <div class="chunk-chip"><span class="chunk-py">yào</span><span class="chunk-hz">要</span><span class="chunk-en">want</span></div>
-              <div class="chunk-chip"><span class="chunk-py">yì bēi</span><span class="chunk-hz">一杯</span><span class="chunk-en">one cup</span></div>
-              <div class="chunk-chip"><span class="chunk-py">kāfēi</span><span class="chunk-hz">咖啡</span><span class="chunk-en">coffee</span></div>
+              <div class="chunk-chip sel"><span class="play-pip">▶</span><span class="chunk-py">wǒ</span><span class="chunk-hz">我</span><span class="chunk-en">I</span></div>
+              <div class="chunk-chip"><span class="play-pip">▶</span><span class="chunk-py">yào</span><span class="chunk-hz">要</span><span class="chunk-en">want</span></div>
+              <div class="chunk-chip"><span class="play-pip">▶</span><span class="chunk-py">yì bēi</span><span class="chunk-hz">一杯</span><span class="chunk-en">one cup</span></div>
+              <div class="chunk-chip"><span class="play-pip">▶</span><span class="chunk-py">kāfēi</span><span class="chunk-hz">咖啡</span><span class="chunk-en">coffee</span></div>
             </div>
             <div class="coach-note">
               <span class="coach-glyph ok-g">语</span>
@@ -1124,7 +1299,6 @@
             </div>
             <div class="action-row">
               <button class="btn" type="button">▶ Listen</button>
-              <button class="btn btn-sm" type="button">0.75×</button>
               <button class="btn btn-cobalt btn-grow" type="button">Got it, try saying it →</button>
             </div>
           </article>
@@ -1132,11 +1306,11 @@
 
         <!-- CARD 2: ONBOARD / INPUT + CHOICE -->
         <div class="spec-col">
-          <div class="spec-label"><span>Card 2 · Onboard / Input &amp; Pick</span><span class="spec-code">type: "choice" / "input"</span></div>
-          <article class="card">
+          <div class="spec-label"><span>Card 2 · Onboard / Input &amp; Pick (Your turn)</span><span class="spec-code">type: "input_choice"</span></div>
+          <article class="card turn">
             <div class="card-head">
               <span class="kicker">Your Chinese name</span>
-              <span class="pill ok"><span class="dot"></span>Pick one</span>
+              <span class="pill turn-pick"><span class="dot"></span>Your turn · Pick one</span>
             </div>
             <div class="field-row">
               <input class="text-field" type="text" value="Diego" aria-label="Your name" />
@@ -1163,32 +1337,49 @@
 
         <!-- CARD 3: LISTEN & PICK (TONE PAIR CONTRAST) -->
         <div class="spec-col">
-          <div class="spec-label"><span>Card 3 · Listen &amp; Pick (Ear Training)</span><span class="spec-code">type: "listen_pick"</span></div>
-          <article class="card">
+          <div class="spec-label"><span>Card 3 · Listen &amp; Pick (Your turn · Choice tiles)</span><span class="spec-code">type: "listen_pick"</span></div>
+          <article class="card turn">
             <div class="card-head">
               <span class="kicker">Which phrase did you hear?</span>
-              <span class="pill">Tone pair · T3 vs T4</span>
+              <span class="pill turn-pick"><span class="dot"></span>Your turn · Pick one</span>
             </div>
             <div class="audio-well">
               <button class="btn btn-primary" type="button">▶ Play audio</button>
-              <button class="btn btn-sm" type="button">0.75× Slower</button>
+              <span style="font-size:12.5px; color:var(--muted); font-weight:700;">Uses global speed (top bar)</span>
             </div>
+            <div class="pick-lead">Choose what you heard:</div>
             <div class="opt-grid" id="listenOpts">
               <button class="opt-btn correct" type="button">
-                <span class="opt-top"><span class="opt-hz">买东西</span><span class="opt-py">mǎi dōngxi</span></span>
-                <span class="opt-en">buy things (low dip on mǎi) ✓</span>
+                <span class="radio-ring"></span>
+                <span class="opt-body">
+                  <span class="opt-top"><span class="opt-hz">买东西</span><span class="opt-py">mǎi dōngxi</span></span>
+                  <span class="opt-en">buy things (low dip on mǎi) ✓</span>
+                </span>
+                <span class="kbd">1</span>
               </button>
               <button class="opt-btn" type="button">
-                <span class="opt-top"><span class="opt-hz">卖东西</span><span class="opt-py">mài dōngxi</span></span>
-                <span class="opt-en">sell things (sharp drop on mài)</span>
+                <span class="radio-ring"></span>
+                <span class="opt-body">
+                  <span class="opt-top"><span class="opt-hz">卖东西</span><span class="opt-py">mài dōngxi</span></span>
+                  <span class="opt-en">sell things (sharp drop on mài)</span>
+                </span>
+                <span class="kbd">2</span>
               </button>
               <button class="opt-btn" type="button">
-                <span class="opt-top"><span class="opt-hz">喝咖啡</span><span class="opt-py">hē kāfēi</span></span>
-                <span class="opt-en">drink coffee</span>
+                <span class="radio-ring"></span>
+                <span class="opt-body">
+                  <span class="opt-top"><span class="opt-hz">喝咖啡</span><span class="opt-py">hē kāfēi</span></span>
+                  <span class="opt-en">drink coffee</span>
+                </span>
+                <span class="kbd">3</span>
               </button>
               <button class="opt-btn" type="button">
-                <span class="opt-top"><span class="opt-hz">喝热茶</span><span class="opt-py">hē rè chá</span></span>
-                <span class="opt-en">drink hot tea</span>
+                <span class="radio-ring"></span>
+                <span class="opt-body">
+                  <span class="opt-top"><span class="opt-hz">喝热茶</span><span class="opt-py">hē rè chá</span></span>
+                  <span class="opt-en">drink hot tea</span>
+                </span>
+                <span class="kbd">4</span>
               </button>
             </div>
             <div class="coach-note">
@@ -1200,11 +1391,11 @@
 
         <!-- CARD 4: CHUNK BUILD -->
         <div class="spec-col">
-          <div class="spec-label"><span>Card 4 · Build the Phrase (Recall)</span><span class="spec-code">type: "chunk_build"</span></div>
-          <article class="card">
+          <div class="spec-label"><span>Card 4 · Build the Phrase (Your turn)</span><span class="spec-code">type: "chunk_build"</span></div>
+          <article class="card turn">
             <div class="card-head">
               <span class="kicker">Build this in Mandarin</span>
-              <span class="pill warn"><span class="dot"></span>Due review</span>
+              <span class="pill turn-pick"><span class="dot"></span>Your turn · Build</span>
             </div>
             <div style="font-size:20px; font-weight:800; letter-spacing:-0.01em;">
               “I want a cup of hot tea.”
@@ -1230,8 +1421,8 @@
 
         <!-- CARD 5: SPEAK (GRADED + RECORDING + INSPECT DRAWER) -->
         <div class="spec-col">
-          <div class="spec-label"><span>Card 5 · Speak &amp; Grade (+ Inspect Drawer)</span><span class="spec-code">type: "speak"</span></div>
-          <article class="card">
+          <div class="spec-label"><span>Card 5 · Speak &amp; Grade (Your turn · Speak)</span><span class="spec-code">type: "shadow"</span></div>
+          <article class="card turn turn-speak">
             <div class="card-head">
               <span class="kicker">Say it out loud</span>
               <span class="pill ok"><span class="dot"></span>5 of 6 solid</span>
@@ -1298,10 +1489,55 @@
           </article>
         </div>
 
-        <!-- CARD 6: CONVERSE (CONSTRAINED i+1 ROLEPLAY) -->
+        <!-- CARD 6: EXPLAIN (MINI-LESSON / CONCEPT INDEX CARD) -->
         <div class="spec-col">
-          <div class="spec-label"><span>Card 6 · Micro-Conversation (i+1)</span><span class="spec-code">type: "converse"</span></div>
-          <article class="card">
+          <div class="spec-label"><span>Card 6 · Explain a Concept (Study posture)</span><span class="spec-code">type: "explain"</span></div>
+          <article class="card study">
+            <div class="card-head">
+              <span class="kicker">Quick guide · 30 sec</span>
+              <span class="pill study">Study · Saves to Lexicon → Notes</span>
+            </div>
+            <div style="font-size:21px; font-weight:800; letter-spacing:-0.01em; line-height:1.25;">
+              The 4 Mandarin Tones
+            </div>
+            <div class="explain-body">
+              <div class="explain-sec">
+                <h4>Pitch changes the word, not just the mood</h4>
+                <p>Every syllable carries a pitch shape: <strong>Tone 1</strong> high &amp; flat, <strong>Tone 2</strong> rising like “huh?”, <strong>Tone 3</strong> low at the floor of your voice, and <strong>Tone 4</strong> a sharp crisp drop.</p>
+              </div>
+              <div class="explain-sec">
+                <h4>Real-life Tone 3</h4>
+                <p>Drop low and stay low—don’t force the textbook dip-and-rise inside normal phrases. Tap any pair below to hear the shape:</p>
+              </div>
+            </div>
+            <div class="ex-grid">
+              <button class="ex-chip" type="button">
+                <span class="play-pip">▶</span>
+                <div class="ex-body"><div class="ex-py">kāfēi · T1+T1</div><div class="ex-hz">咖啡</div><div class="ex-en">coffee (high &amp; flat)</div></div>
+              </button>
+              <button class="ex-chip" type="button">
+                <span class="play-pip">▶</span>
+                <div class="ex-body"><div class="ex-py">zhōngguó · T1+T2</div><div class="ex-hz">中国</div><div class="ex-en">China (flat → rise)</div></div>
+              </button>
+              <button class="ex-chip" type="button">
+                <span class="play-pip">▶</span>
+                <div class="ex-body"><div class="ex-py">nǐ hǎo · T2+T3</div><div class="ex-hz">你好</div><div class="ex-en">hello (rise → low)</div></div>
+              </button>
+              <button class="ex-chip" type="button">
+                <span class="play-pip">▶</span>
+                <div class="ex-body"><div class="ex-py">xièxie · T4+0</div><div class="ex-hz">谢谢</div><div class="ex-en">thanks (sharp drop)</div></div>
+              </button>
+            </div>
+            <div class="action-row">
+              <button class="btn btn-cobalt btn-grow" type="button">Got it, try listening →</button>
+            </div>
+          </article>
+        </div>
+
+        <!-- CARD 7: CONVERSE (PHASE 2 PREVIEW) -->
+        <div class="spec-col">
+          <div class="spec-label"><span>Card 7 · Micro-Conversation (Phase 2 Preview)</span><span class="spec-code">type: "converse"</span></div>
+          <article class="card turn turn-speak">
             <div class="card-head">
               <span class="kicker">Café Counter · Turn 2 of 4 (Phase 2 preview)</span>
               <span class="pill">Free reply via STT</span>
@@ -1354,29 +1590,44 @@
 
       <div class="grid-2">
         <div class="spec-col">
-          <div class="spec-label"><span>Your Lexicon (Auto-Tracked)</span><span class="spec-code">get_learner_state("cmn")</span></div>
+          <div class="spec-label"><span>Your Lexicon (Words + Saved Concept Notes)</span><span class="spec-code">get_learner_state("cmn")</span></div>
           <article class="card">
-            <div class="stat-row">
-              <div class="stat-box"><div class="stat-num">18</div><div class="stat-lbl">Words / Chunks</div></div>
-              <div class="stat-box" style="background:var(--ok-tile);"><div class="stat-num" style="color:var(--ok-fg);">10</div><div class="stat-lbl">Solid</div></div>
-              <div class="stat-box" style="background:var(--warn-bg);"><div class="stat-num" style="color:var(--warn-text);">4</div><div class="stat-lbl">Due today</div></div>
+            <div class="card-head">
+              <div class="seg-tabs" id="lexTabs">
+                <button class="seg-tab active" data-tab="words" type="button">Words (18)</button>
+                <button class="seg-tab" data-tab="notes" type="button">Notes (2)</button>
+              </div>
+              <span class="pill">Level: Novice</span>
             </div>
-            <div class="lex-list">
-              <div class="lex-item">
-                <div class="lex-word"><span class="lex-hz">迭戈</span><span class="lex-py">diégē</span><span class="lex-en">Diego</span></div>
-                <span class="pill warn">Shaky · T2</span>
+            <div id="lexWordsPane" style="display:flex; flex-direction:column; gap:14px;">
+              <div class="stat-row">
+                <div class="stat-box"><div class="stat-num">18</div><div class="stat-lbl">Words / Chunks</div></div>
+                <div class="stat-box" style="background:var(--ok-tile);"><div class="stat-num" style="color:var(--ok-fg);">10</div><div class="stat-lbl">Solid</div></div>
+                <div class="stat-box" style="background:var(--warn-bg);"><div class="stat-num" style="color:var(--warn-text);">4</div><div class="stat-lbl">Due today</div></div>
               </div>
-              <div class="lex-item">
-                <div class="lex-word"><span class="lex-hz">我要一杯</span><span class="lex-py">wǒ yào yì bēi</span><span class="lex-en">I want a cup of</span></div>
-                <span class="pill warn">Due today</span>
+              <div class="lex-list">
+                <div class="lex-item">
+                  <div class="lex-word"><span class="lex-hz">迭戈</span><span class="lex-py">diégē</span><span class="lex-en">Diego</span></div>
+                  <span class="pill warn">Shaky · T2</span>
+                </div>
+                <div class="lex-item">
+                  <div class="lex-word"><span class="lex-hz">我要一杯</span><span class="lex-py">wǒ yào yì bēi</span><span class="lex-en">I want a cup of</span></div>
+                  <span class="pill warn">Due today</span>
+                </div>
+                <div class="lex-item">
+                  <div class="lex-word"><span class="lex-hz">咖啡</span><span class="lex-py">kāfēi</span><span class="lex-en">coffee</span></div>
+                  <span class="pill ok">Solid · 5d</span>
+                </div>
               </div>
-              <div class="lex-item">
-                <div class="lex-word"><span class="lex-hz">咖啡</span><span class="lex-py">kāfēi</span><span class="lex-en">coffee</span></div>
-                <span class="pill ok">Solid · 5d</span>
+            </div>
+            <div id="lexNotesPane" style="display:none; flex-direction:column; gap:9px;">
+              <div class="note-item">
+                <div class="note-head"><span class="note-title">The 4 Mandarin Tones</span><span class="pill">Dec 19</span></div>
+                <div class="note-sum">High flat (1), rising (2), low (3 — stay low in real speech), sharp drop (4). Click to reopen with audio examples.</div>
               </div>
-              <div class="lex-item">
-                <div class="lex-word"><span class="lex-hz">你好</span><span class="lex-py">nǐ hǎo</span><span class="lex-en">hello</span></div>
-                <span class="pill ok">Solid · 7d</span>
+              <div class="note-item">
+                <div class="note-head"><span class="note-title">Tone 3 + Tone 3 Sandhi</span><span class="pill">Dec 19</span></div>
+                <div class="note-sum">Two Tone 3s in a row turn the first into a rising Tone 2 (nǐ hǎo → ní hǎo).</div>
               </div>
             </div>
           </article>
@@ -1488,6 +1739,35 @@
   inspectBtn.addEventListener("click", () => {
     const open = inspectPanel.classList.toggle("open");
     inspectBtn.textContent = open ? "Inspect acoustics ▴" : "Inspect acoustics ▾";
+  });
+
+  // Global Stage Speed cycle (0.75× -> 1× -> 1.2×)
+  const SPEEDS = [
+    { v: 1, label: "1×", cls: "" },
+    { v: 0.75, label: "0.75×", cls: "btn-speed-slow" },
+    { v: 1.2, label: "1.2×", cls: "btn-speed-fast" }
+  ];
+  let spIdx = 0;
+  const speedBtn = document.getElementById("stageSpeedBtn");
+  speedBtn.addEventListener("click", () => {
+    spIdx = (spIdx + 1) % SPEEDS.length;
+    const s = SPEEDS[spIdx];
+    speedBtn.textContent = s.label;
+    speedBtn.classList.remove("btn-speed-slow", "btn-speed-fast");
+    if (s.cls) speedBtn.classList.add(s.cls);
+  });
+
+  // Lexicon Words / Notes tab switch
+  const wordsPane = document.getElementById("lexWordsPane");
+  const notesPane = document.getElementById("lexNotesPane");
+  document.querySelectorAll("#lexTabs .seg-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll("#lexTabs .seg-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      const showNotes = tab.dataset.tab === "notes";
+      wordsPane.style.display = showNotes ? "none" : "flex";
+      notesPane.style.display = showNotes ? "flex" : "none";
+    });
   });
 </script>
 </body>

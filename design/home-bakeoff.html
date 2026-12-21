@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Paper Press — 3 Calm Home Base Concepts</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root, [data-theme="light"] {
+    --font-ui: "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-cjk: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-mono: Menlo, ui-monospace, monospace;
+
+    --bg: #F5F1E6;
+    --surface: #FFFDF8;
+    --surface-sub: #FAF5E8;
+    --chip-bg: #EDE6D6;
+    --track: #DDD3BE;
+
+    --ink: #1C1917;
+    --muted: #524B42;
+    --border-ink: #1C1917;
+    --border-soft: #CFC5B0;
+    --shadow-ink: #1C1917;
+
+    --accent: #F54E00;
+    --accent-hover: #DE4600;
+    --accent-ink: #FFFFFF;
+
+    --cobalt: #2563EB;
+    --cobalt-hover: #1D4ED8;
+    --cobalt-ink: #FFFFFF;
+
+    --ok-fg: #117A43;
+    --ok-bg: #D9F7E4;
+    --ok-tile: #ECFBF1;
+
+    --warn-fg: #F59E0B;
+    --warn-text: #8F4F00;
+    --warn-bg: #FFF3B0;
+
+    --bw: 2px;
+    --bw-sm: 1.5px;
+    --r-card: 16px;
+    --r-btn: 11px;
+    --r-badge: 8px;
+    --shadow-card: 0 5px 0 var(--shadow-ink);
+    --shadow-btn: 0 3px 0 var(--shadow-ink);
+    --shadow-xs: 0 2px 0 var(--shadow-ink);
+  }
+
+  [data-theme="dark"] {
+    --bg: #1B1916;
+    --surface: #25221E;
+    --surface-sub: #2E2A24;
+    --chip-bg: #332F28;
+    --track: #423C33;
+
+    --ink: #F7F2E8;
+    --muted: #B0A698;
+    --border-ink: #574F44;
+    --border-soft: #433D35;
+    --shadow-ink: #0D0C0A;
+
+    --accent: #FF621F;
+    --accent-hover: #FF763B;
+    --accent-ink: #14110E;
+
+    --cobalt: #3B82F6;
+    --cobalt-hover: #60A5FA;
+    --cobalt-ink: #FFFFFF;
+
+    --ok-fg: #4ADE80;
+    --ok-bg: #1A3A29;
+    --ok-tile: #203127;
+
+    --warn-fg: #FBBF24;
+    --warn-text: #FDE047;
+    --warn-bg: #3C3016;
+  }
+
+  body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-weight: 500;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  /* Switcher Chrome (hidden in shot mode) */
+  .wb-bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: #161618;
+    color: #efede8;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid #2d2d33;
+    font-size: 12.5px;
+  }
+  .wb-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .wb-btn {
+    border: 1px solid #3c3c44;
+    background: #242429;
+    color: #c5c2ba;
+    font: inherit;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .wb-btn.active { background: #f5f1e6; color: #1c1917; border-color: #f5f1e6; }
+  body.shot-mode .wb-bar { display: none; }
+
+  /* Shared Controls */
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--r-badge);
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: var(--bw-sm) solid var(--border-ink);
+    box-shadow: var(--shadow-xs);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-cjk);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: var(--font-ui);
+    font-size: 14.5px;
+    font-weight: 700;
+    padding: 12px 20px;
+    border-radius: var(--r-btn);
+    border: var(--bw) solid var(--border-ink);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-btn);
+    cursor: pointer;
+    transition: transform 0.06s, box-shadow 0.06s, background 0.1s;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-sub); }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow-ink); }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--shadow-ink);
+  }
+  .btn-primary:hover { background: var(--accent-hover); color: var(--accent-ink); }
+  .btn-sm {
+    font-size: 12.5px;
+    padding: 6px 11px;
+    border-radius: var(--r-badge);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .stage-shell {
+    min-height: calc(100vh - 48px);
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 24px 28px 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  body.shot-mode .stage-shell { min-height: 100vh; }
+
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .top-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    font-size: 14px;
+  }
+  .top-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tutor-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    padding: 4px 9px;
+  }
+  .tutor-dot i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok-fg);
+    display: inline-block;
+  }
+
+  .concept { display: none; flex: 1; }
+  .concept.active { display: flex; flex-direction: column; justify-content: center; }
+
+  /* Subtle animations */
+  @keyframes floatSteam {
+    0%, 100% { transform: translateY(0px); opacity: 0.72; }
+    50% { transform: translateY(-4px); opacity: 1; }
+  }
+  .steam { animation: floatSteam 3.6s ease-in-out infinite; }
+  .steam-2 { animation: floatSteam 3.6s ease-in-out 0.9s infinite; }
+  body.shot-mode .steam, body.shot-mode .steam-2 { animation: none; }
+
+  /* =====================================================================
+     CONCEPT 1: THE QUIET PAUSE SCREEN (SERENE TITLE MENU)
+     ===================================================================== */
+  .pause-wrap {
+    max-width: 360px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 28px;
+  }
+  .seal-emblem {
+    width: 82px;
+    height: 82px;
+    border-radius: 18px;
+    background: var(--surface);
+    border: var(--bw) solid var(--border-ink);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .seal-emblem::after {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 11px;
+    border: 1.5px solid var(--accent);
+    opacity: 0.8;
+  }
+  .seal-hz {
+    font-family: var(--font-cjk);
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .seal-py {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--muted);
+    margin-top: 3px;
+    letter-spacing: 0.04em;
+  }
+
+  .pause-title {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .pause-title h1 {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .pause-title p {
+    font-size: 14px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .pause-menu {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .menu-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-radius: var(--r-btn);
+    border: var(--bw) solid var(--border-ink);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-btn);
+    font-family: var(--font-ui);
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.06s, box-shadow 0.06s, background 0.1s;
+  }
+  .menu-item:hover { background: var(--surface-sub); }
+  .menu-item:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow-ink); }
+  .menu-item.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--shadow-ink);
+  }
+  .menu-item.primary:hover { background: var(--accent-hover); }
+  .menu-sub {
+    font-size: 12.5px;
+    font-weight: 700;
+    opacity: 0.78;
+  }
+
+  .quiet-ask {
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 8px 14px;
+    border-radius: var(--r-btn);
+    border: var(--bw-sm) solid var(--border-soft);
+    background: var(--surface);
+  }
+  .quiet-ask input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13.5px;
+    outline: none;
+  }
+  .quiet-ask input::placeholder { color: var(--muted); }
+
+  /* =====================================================================
+     CONCEPT 2: THE PAPER TRAIL (MINIMAL WINDING PATH + STAMPS)
+     ===================================================================== */
+  .trail-wrap {
+    max-width: 480px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+  }
+  .trail-header {
+    text-align: center;
+    margin-bottom: 12px;
+  }
+  .trail-header h1 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+  }
+  .trail-header p {
+    font-size: 13.5px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .trail-map {
+    position: relative;
+    width: 360px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 6px 0 12px;
+  }
+  .trail-svg {
+    position: absolute;
+    top: 34px;
+    left: 0;
+    width: 360px;
+    height: 360px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .node-row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    cursor: pointer;
+    background: none;
+    border: none;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    text-align: left;
+    padding-left: 10px;
+  }
+  .node-row.left { padding-left: 18px; }
+  .node-row.right { padding-left: 74px; }
+
+  .node-disc {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    border: var(--bw) solid var(--border-ink);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.08s, box-shadow 0.08s;
+    position: relative;
+  }
+  .node-row:hover .node-disc { transform: translateY(-2px); }
+  .node-row:active .node-disc { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow-ink); }
+
+  .node-disc.done {
+    background: var(--ok-tile);
+  }
+  .node-disc.now {
+    width: 78px;
+    height: 78px;
+    background: var(--warn-bg);
+    box-shadow: 0 5px 0 var(--accent);
+  }
+  .node-disc.future {
+    background: var(--surface-sub);
+    border-color: var(--border-soft);
+    box-shadow: 0 3px 0 var(--border-soft);
+  }
+
+  .here-flag {
+    position: absolute;
+    top: -13px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 1.5px solid var(--shadow-ink);
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 99px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .node-label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .node-name { font-size: 15px; font-weight: 800; }
+  .node-meta { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .node-row.future .node-name { color: var(--muted); }
+
+  /* =====================================================================
+     CONCEPT 3: THE TEA TABLE / CAMPFIRE (ATMOSPHERIC SCENE)
+     ===================================================================== */
+  .camp-wrap {
+    max-width: 560px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 24px;
+  }
+
+  .scene-frame {
+    width: 100%;
+    max-width: 480px;
+    border-radius: 20px;
+    border: var(--bw) solid var(--border-ink);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+    padding: 20px 24px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .scene-caption {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    padding-top: 10px;
+    border-top: 1.5px dashed var(--border-soft);
+  }
+  .scene-caption span { display: inline-flex; align-items: center; gap: 6px; }
+
+  .camp-copy h1 {
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .camp-copy p {
+    font-size: 14.5px;
+    color: var(--muted);
+    margin-top: 5px;
+    font-weight: 600;
+  }
+
+  .camp-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+</style>
+</head>
+<body data-theme="light">
+
+  <div class="wb-bar">
+    <div><strong>3 Calm Home Base Concepts</strong> · Low-Text, Room to Ruminate</div>
+    <div class="wb-group">
+      <button class="wb-btn active" data-view="1" type="button">1 · Pause Screen</button>
+      <button class="wb-btn" data-view="2" type="button">2 · Paper Trail</button>
+      <button class="wb-btn" data-view="3" type="button">3 · Tea Table</button>
+      <button class="wb-btn" id="modeToggle" type="button">Dark Mode</button>
+    </div>
+  </div>
+
+  <div class="stage-shell">
+    <!-- QUIET TOP BAR (SHARED ACROSS ALL 3) -->
+    <header class="top-row">
+      <div class="top-left">
+        <span class="brand-mark">语</span>
+        <span>Mandarin</span>
+      </div>
+      <div class="top-right">
+        <span class="tutor-dot"><i></i>Tutor ready</span>
+        <button class="btn btn-sm" id="innerThemeBtn" type="button">☾</button>
+        <button class="btn btn-sm" type="button">⚙</button>
+      </div>
+    </header>
+
+    <!-- ============================================================
+         CONCEPT 1: THE QUIET PAUSE SCREEN
+         ============================================================ -->
+    <main class="concept active" id="view-1">
+      <div class="pause-wrap">
+        <div class="seal-emblem" title="Your Chinese name">
+          <span class="seal-hz">迭戈</span>
+          <span class="seal-py">dié · gē</span>
+        </div>
+
+        <div class="pause-title">
+          <h1>Good afternoon, Diego.</h1>
+          <p>4 chunks ready to revisit · Ordering Drinks</p>
+        </div>
+
+        <nav class="pause-menu">
+          <button class="menu-item primary" type="button">
+            <span>▶ Continue</span>
+            <span class="menu-sub">~8 min</span>
+          </button>
+          <button class="menu-item" type="button">
+            <span>Quick Review</span>
+            <span class="menu-sub">4 due</span>
+          </button>
+          <button class="menu-item" type="button">
+            <span>Notebook &amp; Spine</span>
+            <span class="menu-sub">18 words · 2 notes</span>
+          </button>
+          <button class="menu-item" type="button">
+            <span>Settings</span>
+            <span class="menu-sub">Mandarin · 1×</span>
+          </button>
+        </nav>
+      </div>
+    </main>
+
+    <!-- ============================================================
+         CONCEPT 2: THE PAPER TRAIL (WINDING INK PATH)
+         ============================================================ -->
+    <main class="concept" id="view-2">
+      <div class="trail-wrap">
+        <div class="trail-header">
+          <h1>Mandarin Trail</h1>
+          <p>Tap any stop to practice · nothing is locked</p>
+        </div>
+
+        <div class="trail-map">
+          <!-- Soft dashed ink winding trail passing strictly through disc centers -->
+          <svg class="trail-svg" viewBox="0 0 360 360" fill="none">
+            <path d="M 51 6 C 51 54, 113 54, 113 102 C 113 154, 51 154, 51 206 C 51 254, 107 254, 107 298"
+                  stroke="var(--track)" stroke-width="5" stroke-linecap="round" stroke-dasharray="8 9" />
+            <path d="M 51 6 C 51 54, 113 54, 113 102"
+                  stroke="var(--ok-fg)" stroke-width="5" stroke-linecap="round" />
+          </svg>
+
+          <!-- Stop 1: Done -->
+          <button class="node-row left" type="button">
+            <span class="node-disc done">
+              <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+                <circle cx="16" cy="16" r="11" fill="var(--ok-bg)" stroke="var(--border-ink)" stroke-width="2"/>
+                <path d="M11 16.5l3.5 3.5L21.5 12" stroke="var(--ok-fg)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="node-label">
+              <span class="node-name">Greetings &amp; Name</span>
+              <span class="node-meta">你好 · 迭戈 · done</span>
+            </span>
+          </button>
+
+          <!-- Stop 2: Current (Active) -->
+          <button class="node-row right" type="button">
+            <span class="node-disc now">
+              <span class="here-flag">Start</span>
+              <!-- Warm teacup illustration -->
+              <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                <path class="steam" d="M13 10c0-2 2-2 2-4M19 10c0-2 2-2 2-4" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round"/>
+                <path d="M8 14h16v9a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6v-9z" fill="var(--surface)" stroke="var(--border-ink)" stroke-width="2.2"/>
+                <path d="M24 16h2.5a3 3 0 0 1 0 6H24" stroke="var(--border-ink)" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="6" y1="29" x2="26" y2="29" stroke="var(--border-ink)" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span class="node-label">
+              <span class="node-name">Ordering Drinks</span>
+              <span class="node-meta">6/10 · 4 due to review</span>
+            </span>
+          </button>
+
+          <!-- Stop 3: Open ahead -->
+          <button class="node-row left" type="button">
+            <span class="node-disc future">
+              <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                <circle cx="14" cy="14" r="9.5" fill="var(--surface)" stroke="var(--muted)" stroke-width="2"/>
+                <rect x="11" y="11" width="6" height="6" rx="1" stroke="var(--muted)" stroke-width="2"/>
+              </svg>
+            </span>
+            <span class="node-label">
+              <span class="node-name">Numbers &amp; Prices</span>
+              <span class="node-meta">多少钱 · 块</span>
+            </span>
+          </button>
+
+          <!-- Stop 4: Open ahead -->
+          <button class="node-row right" type="button">
+            <span class="node-disc future">
+              <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                <path d="M14 5l2.5 6.5L23 14l-6.5 2.5L14 23l-2.5-6.5L5 14l6.5-2.5L14 5z" fill="var(--surface)" stroke="var(--muted)" stroke-width="2" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="node-label">
+              <span class="node-name">Getting Around</span>
+              <span class="node-meta">在哪里 · 地铁</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ============================================================
+         CONCEPT 3: THE TEA TABLE / CAMPFIRE (ATMOSPHERIC SCENE)
+         ============================================================ -->
+    <main class="concept" id="view-3">
+      <div class="camp-wrap">
+        <div class="scene-frame">
+          <!-- Hand-crafted Paper Press Risograph Desk Scene -->
+          <svg viewBox="0 0 440 210" style="width:100%; height:auto; display:block;" fill="none">
+            <!-- Soft sunlit window backdrop -->
+            <rect x="24" y="14" width="136" height="114" rx="10" fill="var(--warn-bg)" stroke="var(--border-ink)" stroke-width="2"/>
+            <line x1="92" y1="14" x2="92" y2="128" stroke="var(--border-ink)" stroke-width="2"/>
+            <line x1="24" y1="71" x2="160" y2="71" stroke="var(--border-ink)" stroke-width="2"/>
+            <!-- Little sun / moon orb inside window -->
+            <circle cx="58" cy="43" r="14" fill="var(--accent)" stroke="var(--border-ink)" stroke-width="2"/>
+            <!-- Distant hill silhouette -->
+            <path d="M26 126 Q72 86 118 112 Q140 96 158 126 Z" fill="var(--ok-bg)" stroke="var(--border-ink)" stroke-width="1.8"/>
+
+            <!-- Desk horizon -->
+            <rect x="8" y="142" width="424" height="58" rx="10" fill="var(--surface-sub)" stroke="var(--border-ink)" stroke-width="2"/>
+
+            <!-- Open Notebook on the left of desk (clickable feel) -->
+            <g>
+              <path d="M44 134 Q96 126 146 138 L146 184 Q96 174 44 182 Z" fill="var(--surface)" stroke="var(--border-ink)" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M146 138 Q196 126 246 134 L246 182 Q196 174 146 184 Z" fill="var(--surface)" stroke="var(--border-ink)" stroke-width="2" stroke-linejoin="round"/>
+              <line x1="146" y1="138" x2="146" y2="184" stroke="var(--border-ink)" stroke-width="2"/>
+              <!-- Tiny Hanzi & lines inside notebook -->
+              <text x="74" y="160" font-family="PingFang SC, sans-serif" font-size="16" font-weight="700" fill="var(--ink)">你好</text>
+              <line x1="62" y1="170" x2="124" y2="170" stroke="var(--border-soft)" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="164" y1="152" x2="226" y2="152" stroke="var(--ok-fg)" stroke-width="3" stroke-linecap="round"/>
+              <line x1="164" y1="163" x2="214" y2="163" stroke="var(--border-soft)" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="164" y1="172" x2="202" y2="172" stroke="var(--border-soft)" stroke-width="2.5" stroke-linecap="round"/>
+            </g>
+
+            <!-- Red Name Chop / Seal next to notebook -->
+            <g>
+              <rect x="266" y="146" width="32" height="36" rx="6" fill="var(--accent)" stroke="var(--border-ink)" stroke-width="2"/>
+              <text x="272" y="170" font-family="PingFang SC, sans-serif" font-size="14" font-weight="700" fill="var(--accent-ink)">迭</text>
+            </g>
+
+            <!-- Steaming Ceramic Teacup (the "Campfire") -->
+            <g>
+              <path class="steam" d="M342 106 C336 96, 348 88, 342 78" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
+              <path class="steam-2" d="M360 102 C354 92, 366 84, 360 72" stroke="var(--warn-fg)" stroke-width="2.5" stroke-linecap="round"/>
+              <!-- Cup body -->
+              <path d="M318 118 H384 V156 C384 172, 370 182, 351 182 C332 182, 318 172, 318 156 Z" fill="var(--ok-tile)" stroke="var(--border-ink)" stroke-width="2.2"/>
+              <!-- Cup handle -->
+              <path d="M384 128 H394 C403 128, 403 154, 394 154 H384" stroke="var(--border-ink)" stroke-width="2.2" stroke-linecap="round"/>
+              <!-- Saucer -->
+              <ellipse cx="351" cy="183" rx="44" ry="6" fill="var(--surface)" stroke="var(--border-ink)" stroke-width="2"/>
+              <!-- Tiny tone wave painted on cup -->
+              <path d="M336 149 Q346 158 356 144 T370 144" stroke="var(--ok-fg)" stroke-width="2.6" stroke-linecap="round"/>
+            </g>
+          </svg>
+
+          <div class="scene-caption">
+            <span><strong>迭戈</strong> · Ordering Drinks</span>
+            <span>4 due · 12 solid · 2 notes</span>
+          </div>
+        </div>
+
+        <div class="camp-copy">
+          <h1>Take a breath, Diego.</h1>
+          <p>Whenever you’re ready—pick up where you left off, or flip through your notebook.</p>
+        </div>
+
+        <div class="camp-actions">
+          <button class="btn btn-primary" style="padding:13px 26px; font-size:15.5px;" type="button">▶ Sit down &amp; practice</button>
+          <button class="btn" type="button">Open notebook</button>
+          <button class="btn" type="button">Trail</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- QUIET BOTTOM ASK BAR (SHARED, LOW-PROFILE) -->
+    <footer class="quiet-ask">
+      <input type="text" placeholder="Or tell your Tutor what you feel like doing…" />
+      <button class="btn btn-sm" type="button">↵</button>
+    </footer>
+  </div>
+
+<script>
+  const body = document.body;
+  const modeToggle = document.getElementById("modeToggle");
+  const innerThemeBtn = document.getElementById("innerThemeBtn");
+
+  function setTheme(m) {
+    body.setAttribute("data-theme", m);
+    modeToggle.textContent = m === "dark" ? "Light Mode" : "Dark Mode";
+    innerThemeBtn.textContent = m === "dark" ? "☀" : "☾";
+  }
+
+  function setView(id) {
+    document.querySelectorAll(".concept").forEach(c => c.classList.remove("active"));
+    const el = document.getElementById("view-" + id);
+    if (el) el.classList.add("active");
+    document.querySelectorAll(".wb-btn[data-view]").forEach(b => {
+      b.classList.toggle("active", b.dataset.view === String(id));
+    });
+  }
+
+  const p = new URLSearchParams(location.search);
+  if (p.get("shot") === "1") body.classList.add("shot-mode");
+  if (p.get("theme") === "dark") setTheme("dark");
+  if (p.get("view")) setView(p.get("view"));
+
+  modeToggle.onclick = innerThemeBtn.onclick = () => {
+    setTheme(body.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  };
+  document.querySelectorAll(".wb-btn[data-view]").forEach(b => {
+    b.onclick = () => setView(b.dataset.view);
+  });
+</script>
+</body>
+</html>

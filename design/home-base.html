@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Paper Press — Home Base (Study Desk)</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* =====================================================================
+     PAPER PRESS TOKENS (IDENTICAL TO workbench.html)
+     ===================================================================== */
+  :root, [data-theme="light"] {
+    --font-ui: "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-cjk: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-mono: Menlo, ui-monospace, SFMono-Regular, monospace;
+
+    --bg: #F5F1E6;
+    --surface: #FFFDF8;
+    --surface-sub: #FAF5E8;
+    --chip-bg: #EDE6D6;
+    --track: #E3DAC8;
+
+    --ink: #1C1917;
+    --muted: #524B42;
+    --border-ink: #1C1917;
+    --border-soft: #CFC5B0;
+    --shadow-ink: #1C1917;
+
+    --accent: #F54E00;
+    --accent-hover: #DE4600;
+    --accent-ink: #FFFFFF;
+
+    --cobalt: #2563EB;
+    --cobalt-hover: #1D4ED8;
+    --cobalt-ink: #FFFFFF;
+
+    --ok-fg: #117A43;
+    --ok-bg: #D9F7E4;
+    --ok-tile: #ECFBF1;
+
+    --warn-fg: #F59E0B;
+    --warn-text: #8F4F00;
+    --warn-bg: #FFF3B0;
+    --warn-ink: #1C1917;
+
+    --bw: 2px;
+    --bw-sm: 1.5px;
+    --r-card: 14px;
+    --r-tile: 11px;
+    --r-btn: 10px;
+    --r-pill: 8px;
+    --r-badge: 7px;
+
+    --shadow-card: 0 5px 0 var(--shadow-ink);
+    --shadow-btn: 0 3px 0 var(--shadow-ink);
+    --shadow-xs: 0 2px 0 var(--shadow-ink);
+  }
+
+  [data-theme="dark"] {
+    --bg: #1B1916;
+    --surface: #25221E;
+    --surface-sub: #2E2A24;
+    --chip-bg: #332F28;
+    --track: #3B362E;
+
+    --ink: #F7F2E8;
+    --muted: #B0A698;
+    --border-ink: #574F44;
+    --border-soft: #433D35;
+    --shadow-ink: #0D0C0A;
+
+    --accent: #FF621F;
+    --accent-hover: #FF763B;
+    --accent-ink: #14110E;
+
+    --cobalt: #3B82F6;
+    --cobalt-hover: #60A5FA;
+    --cobalt-ink: #FFFFFF;
+
+    --ok-fg: #4ADE80;
+    --ok-bg: #1A3A29;
+    --ok-tile: #203127;
+
+    --warn-fg: #FBBF24;
+    --warn-text: #FDE047;
+    --warn-bg: #3C3016;
+    --warn-ink: #1C1917;
+  }
+
+  body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-weight: 500;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  /* =====================================================================
+     MOCKUP STATE SWITCHER BAR (hidden when ?shot=1)
+     ===================================================================== */
+  .mock-bar {
+    background: #161618;
+    color: #e6e4de;
+    padding: 8px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    border-bottom: 1px solid #2e2e33;
+  }
+  .mock-bar strong { color: #fff; font-weight: 700; }
+  .mock-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .mock-btn {
+    border: 1px solid #3c3c44;
+    background: #242429;
+    color: #c7c5be;
+    font: inherit;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .mock-btn.active { background: #f5f1e6; color: #1c1917; border-color: #f5f1e6; }
+  body.shot-mode .mock-bar { display: none; }
+
+  /* =====================================================================
+     SHARED BUTTONS / PILLS / CARDS
+     ===================================================================== */
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--r-badge);
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: var(--bw-sm) solid var(--border-ink);
+    box-shadow: var(--shadow-xs);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-cjk);
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: var(--font-ui);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 10px 16px;
+    border-radius: var(--r-btn);
+    border: var(--bw) solid var(--border-ink);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-btn);
+    cursor: pointer;
+    transition: transform 0.06s, box-shadow 0.06s, background 0.1s;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-sub); }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow-ink); }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--shadow-ink);
+  }
+  .btn-primary:hover { background: var(--accent-hover); color: var(--accent-ink); }
+  .btn-cobalt {
+    background: var(--cobalt);
+    color: var(--cobalt-ink);
+    border-color: var(--shadow-ink);
+  }
+  .btn-cobalt:hover { background: var(--cobalt-hover); color: var(--cobalt-ink); }
+  .btn-sm {
+    font-size: 12.5px;
+    padding: 6px 11px;
+    border-radius: var(--r-badge);
+    box-shadow: var(--shadow-xs);
+  }
+  .btn-sm:active { transform: translateY(1.5px); box-shadow: 0 0.5px 0 var(--shadow-ink); }
+  .btn-speed-slow { background: var(--warn-bg); color: var(--warn-text); }
+  .btn-speed-fast { background: var(--cobalt); color: var(--cobalt-ink); border-color: var(--shadow-ink); }
+  .btn-speed-fast:hover { background: var(--cobalt-hover); color: var(--cobalt-ink); }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: var(--r-pill);
+    border: var(--bw-sm) solid var(--border-ink);
+    background: var(--chip-bg);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .pill.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-fg); }
+  [data-theme="light"] .pill.ok { border-color: var(--border-ink); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-fg); }
+  [data-theme="light"] .pill.warn { border-color: var(--border-ink); }
+  .pill.accent { background: var(--accent); color: var(--accent-ink); border-color: var(--shadow-ink); }
+  .pill.soft { border-color: var(--border-soft); background: var(--surface-sub); color: var(--muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+  .card {
+    background: var(--surface);
+    border: var(--bw) solid var(--border-ink);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-card);
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .kicker {
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* =====================================================================
+     HOME BASE LAYOUT (MAX 840px, GROUNDED & SPACIOUS)
+     ===================================================================== */
+  .app-wrap {
+    max-width: 840px;
+    margin: 0 auto;
+    padding: 22px 24px 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* Header */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .top-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .lang-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 800;
+    padding: 5px 11px;
+    border-radius: var(--r-badge);
+    border: var(--bw-sm) solid var(--border-soft);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .top-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Post-run Closure Banner */
+  .closure-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px;
+    border-radius: var(--r-tile);
+    background: var(--ok-tile);
+    border: var(--bw) solid var(--ok-fg);
+    box-shadow: var(--shadow-xs);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  [data-theme="light"] .closure-banner { border-color: var(--border-ink); }
+  .closure-banner.show { display: flex; }
+  .closure-left { display: flex; align-items: center; gap: 10px; }
+  .closure-check {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--ok-bg);
+    color: var(--ok-fg);
+    border: 1.5px solid var(--border-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  /* Hero Campfire Card */
+  .desk-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .hero-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .greeting h1 {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .greeting-sub {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 13.5px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .pulse-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pulse-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .pulse-dot.warn { background: var(--warn-fg); }
+  .pulse-dot.ok { background: var(--ok-fg); }
+  .pulse-dot.ink { background: var(--muted); }
+
+  /* Physical Name Chop / Stamp */
+  .name-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 12px;
+    border-radius: var(--r-btn);
+    background: var(--surface-sub);
+    border: var(--bw-sm) solid var(--border-ink);
+    box-shadow: var(--shadow-xs);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .stamp-hz {
+    font-family: var(--font-cjk);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .stamp-meta {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+  .stamp-py { font-size: 12px; font-weight: 800; color: var(--accent); }
+  .stamp-lbl { font-size: 10.5px; font-weight: 700; color: var(--muted); }
+
+  /* Primary Run Banner inside Hero */
+  .primary-run {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 18px 20px;
+    border-radius: var(--r-tile);
+    background: var(--surface-sub);
+    border: var(--bw) solid var(--border-ink);
+  }
+  .run-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .run-title {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .run-desc {
+    font-size: 13.5px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .run-desc strong { color: var(--ink); font-weight: 700; }
+  .run-cta {
+    padding: 13px 22px;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+
+  /* Secondary Quick-Run Row */
+  .quick-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .quick-tile {
+    padding: 13px 14px;
+    border-radius: var(--r-tile);
+    border: var(--bw-sm) solid var(--border-ink);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    text-align: left;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: transform 0.06s, box-shadow 0.06s, background 0.1s;
+  }
+  .quick-tile:hover { background: var(--surface-sub); }
+  .quick-tile:active { transform: translateY(1.5px); box-shadow: 0 0.5px 0 var(--shadow-ink); }
+  .qt-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .qt-title { font-size: 13.5px; font-weight: 800; }
+  .qt-tag {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--chip-bg);
+    color: var(--muted);
+  }
+  .qt-tag.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .qt-desc { font-size: 12px; color: var(--muted); line-height: 1.35; }
+
+  /* Custom Ask Input inside Home Base */
+  .ask-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 9px 8px 14px;
+    border-radius: var(--r-btn);
+    background: var(--surface);
+    border: var(--bw-sm) solid var(--border-soft);
+  }
+  .ask-row:focus-within {
+    border-color: var(--border-ink);
+    box-shadow: 0 0 0 3px rgba(245, 78, 0, 0.16);
+  }
+  .ask-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    outline: none;
+  }
+  .ask-input::placeholder { color: var(--muted); }
+
+  /* Lower Shelf: Spine (Left) + Notebook/Lexicon (Right) */
+  .shelf-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 740px) {
+    .shelf-grid { grid-template-columns: 1fr; }
+    .quick-grid { grid-template-columns: 1fr; }
+    .primary-run { flex-direction: column; align-items: stretch; }
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .spine-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .spine-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--r-btn);
+    border: var(--bw-sm) solid var(--border-soft);
+    background: var(--surface-sub);
+    cursor: pointer;
+    text-align: left;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    transition: border-color 0.1s, transform 0.06s;
+  }
+  .spine-row:hover { border-color: var(--border-ink); }
+  .spine-row.active {
+    background: var(--warn-bg);
+    border: var(--bw-sm) solid var(--border-ink);
+    box-shadow: var(--shadow-xs);
+  }
+  .spine-title { font-size: 13.5px; font-weight: 800; }
+  .spine-words {
+    font-family: var(--font-cjk);
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .spine-row.active .spine-words { color: var(--warn-text); }
+
+  /* Notebook Tabs */
+  .seg-tabs {
+    display: inline-flex;
+    background: var(--chip-bg);
+    border: var(--bw-sm) solid var(--border-ink);
+    border-radius: var(--r-badge);
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg-tab {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .seg-tab.active { background: var(--surface); color: var(--ink); }
+
+  .note-list, .due-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .note-card {
+    padding: 11px 12px;
+    border-radius: var(--r-btn);
+    border: var(--bw-sm) solid var(--border-soft);
+    background: var(--surface-sub);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .note-card:hover { border-color: var(--border-ink); }
+  .note-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .note-title { font-size: 13.5px; font-weight: 800; }
+  .note-sum { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+  .note-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .mini-audio {
+    font-family: var(--font-cjk);
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--surface);
+    border: 1.5px solid var(--border-ink);
+    color: var(--ink);
+  }
+  .due-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 11px;
+    border-radius: var(--r-btn);
+    background: var(--surface-sub);
+    border: var(--bw-sm) solid var(--border-soft);
+  }
+  .due-word { display: flex; align-items: baseline; gap: 8px; }
+  .due-hz { font-family: var(--font-cjk); font-size: 18px; font-weight: 700; }
+  .due-py { font-size: 12px; font-weight: 700; color: var(--muted); }
+
+  /* Day 1 View */
+  .day1-wrap { display: none; flex-direction: column; gap: 18px; }
+  body.state-day1 .returning-wrap { display: none; }
+  body.state-day1 .day1-wrap { display: flex; }
+
+  .step-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .step-box {
+    padding: 13px 14px;
+    border-radius: var(--r-tile);
+    background: var(--surface-sub);
+    border: var(--bw-sm) solid var(--border-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .step-num {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .step-h { font-size: 14px; font-weight: 800; }
+  .step-p { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+</style>
+</head>
+<body data-theme="light">
+
+  <!-- MOCKUP CONTROLS (for exploring states) -->
+  <div class="mock-bar">
+    <div><strong>Home Base Mockup</strong> · Paper Press Study Desk</div>
+    <div class="mock-pills">
+      <button class="mock-btn active" data-state="returning" type="button">Returning (Day 4)</button>
+      <button class="mock-btn" data-state="postrun" type="button">Just Finished a Round</button>
+      <button class="mock-btn" data-state="day1" type="button">Day 1 (Brand New)</button>
+      <button class="mock-btn" id="mockThemeBtn" type="button">Dark Mode</button>
+    </div>
+  </div>
+
+  <main class="app-wrap">
+
+    <!-- PERSISTENT TOP BAR -->
+    <header class="top-bar">
+      <div class="top-left">
+        <span class="brand-mark">语</span>
+        <button class="lang-switch" type="button">Mandarin <span style="color:var(--muted); font-size:11px;">▾</span></button>
+      </div>
+      <div class="top-right">
+        <span class="pill ok"><span class="dot"></span>Tutor ready</span>
+        <button class="btn btn-sm" id="speedBtn" type="button" title="Global playback speed">1×</button>
+        <button class="btn btn-sm" id="themeBtn" type="button" title="Toggle Light/Dark">☾</button>
+        <button class="btn btn-sm" type="button" title="Settings">⚙</button>
+      </div>
+    </header>
+
+    <!-- POST-RUN CLOSURE BANNER (only visible in "Just Finished" state) -->
+    <div class="closure-banner" id="closureBanner">
+      <div class="closure-left">
+        <span class="closure-check">✓</span>
+        <div><strong>Round complete</strong> — +3 new chunks learned · 2 moved to solid · 1 note saved to your desk.</div>
+      </div>
+      <button class="btn btn-sm" id="dismissClosure" type="button">✕</button>
+    </div>
+
+    <!-- ============================================================
+         STATE A: RETURNING LEARNER (YOUR STUDY DESK)
+         ============================================================ -->
+    <div class="returning-wrap" style="display:flex; flex-direction:column; gap:18px;">
+
+      <!-- BLOCK 1: CAMPFIRE / LAUNCHPAD -->
+      <section class="card desk-hero">
+        <div class="hero-top">
+          <div class="greeting">
+            <h1>Welcome back, Diego</h1>
+            <div class="greeting-sub">
+              <span class="pulse-item"><span class="pulse-dot warn"></span>4 due for review</span>
+              <span class="pulse-item"><span class="pulse-dot ok"></span>12 solid</span>
+              <span class="pulse-item"><span class="pulse-dot ink"></span>2 notes saved</span>
+            </div>
+          </div>
+          <div class="name-stamp" title="Tap to hear your Chinese name">
+            <span class="stamp-hz">迭戈</span>
+            <span class="stamp-meta">
+              <span class="stamp-py">dié · gē</span>
+              <span class="stamp-lbl">▶ hear</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Primary CTA -->
+        <div class="primary-run">
+          <div class="run-info">
+            <div class="run-title">Today’s Session <span class="pill soft">~8 min</span></div>
+            <div class="run-desc">
+              Refresh <strong>4 due chunks</strong> (迭戈, 我要一杯…), then add 3 new phrases from <strong>Ordering Food &amp; Drinks</strong>.
+            </div>
+          </div>
+          <button class="btn btn-primary run-cta" type="button">▶ Start Session</button>
+        </div>
+
+        <!-- 3 Compact Run Launchers -->
+        <div class="quick-grid">
+          <button class="quick-tile" type="button">
+            <div class="qt-top">
+              <span class="qt-title">Quick Review</span>
+              <span class="qt-tag warn">4 due</span>
+            </div>
+            <div class="qt-desc">2-minute spoken refresher on shaky tones &amp; due chunks.</div>
+          </button>
+
+          <button class="quick-tile" type="button">
+            <div class="qt-top">
+              <span class="qt-title">Tone Ear Warm-Up</span>
+              <span class="qt-tag">Listen</span>
+            </div>
+            <div class="qt-desc">No mic needed—2-syllable tone contrasts at your pace.</div>
+          </button>
+
+          <button class="quick-tile" type="button">
+            <div class="qt-top">
+              <span class="qt-title">Explain a Concept</span>
+              <span class="qt-tag">Guide</span>
+            </div>
+            <div class="qt-desc">Ask for a 30-second index card (e.g. 吗 questions, 了).</div>
+          </button>
+        </div>
+
+        <!-- Custom Ask Bar -->
+        <div class="ask-row">
+          <input class="ask-input" type="text" placeholder="Or start something custom… (“teach me how to order boba”, “drill T2 vs T3”)" />
+          <button class="btn btn-sm btn-cobalt" type="button">Go →</button>
+        </div>
+      </section>
+
+      <!-- BLOCK 2: DESK SHELF (SPINE + NOTEBOOK) -->
+      <div class="shelf-grid">
+
+        <!-- LEFT: UNLOCKED SPINE -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <div class="kicker">Spine · Unlocked Menu</div>
+              <div style="font-size:16px; font-weight:800; margin-top:2px;">Mandarin Survival</div>
+            </div>
+            <span class="pill">18 / 120</span>
+          </div>
+
+          <div class="spine-list">
+            <button class="spine-row" type="button">
+              <div>
+                <div class="spine-title">1. Greetings &amp; Names</div>
+                <div class="spine-words">你好 · 我叫 · 谢谢 · 不客气 · 再见</div>
+              </div>
+              <span class="pill ok">✓ 8/8</span>
+            </button>
+
+            <button class="spine-row active" type="button">
+              <div>
+                <div class="spine-title">2. Ordering Food &amp; Drinks</div>
+                <div class="spine-words">我要一杯 · 咖啡 · 热茶 · 冰水 · 买单</div>
+              </div>
+              <span class="pill accent">Next · 6/10</span>
+            </button>
+
+            <button class="spine-row" type="button">
+              <div>
+                <div class="spine-title">3. Numbers &amp; Prices</div>
+                <div class="spine-words">一到十 · 多少钱 · 二十块 · 太贵了</div>
+              </div>
+              <span class="pill soft">0/12</span>
+            </button>
+
+            <button class="spine-row" type="button">
+              <div>
+                <div class="spine-title">4. Getting Around</div>
+                <div class="spine-words">请问 · 在哪里 · 地铁站 · 左边 · 右边</div>
+              </div>
+              <span class="pill soft">0/10</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- RIGHT: YOUR NOTEBOOK & DUE QUEUE -->
+        <section class="card">
+          <div class="card-head">
+            <div class="seg-tabs" id="shelfTabs">
+              <button class="seg-tab active" data-pane="notes" type="button">Notes (2)</button>
+              <button class="seg-tab" data-pane="due" type="button">Due (4)</button>
+            </div>
+            <button class="btn btn-sm" type="button">All 18 →</button>
+          </div>
+
+          <!-- Saved Concept Notes -->
+          <div class="note-list" id="notesPane">
+            <div class="note-card">
+              <div class="note-top">
+                <span class="note-title">The 4 Mandarin Tones</span>
+                <span class="pill soft">Dec 19</span>
+              </div>
+              <div class="note-sum">High flat (1), rising (2), low (3 — stay low in real speech), sharp drop (4).</div>
+              <div class="note-chips">
+                <span class="mini-audio">▶ 咖啡</span>
+                <span class="mini-audio">▶ 中国</span>
+                <span class="mini-audio">▶ 你好</span>
+                <span class="mini-audio">▶ 谢谢</span>
+              </div>
+            </div>
+
+            <div class="note-card">
+              <div class="note-top">
+                <span class="note-title">Tone 3 + Tone 3 Sandhi</span>
+                <span class="pill soft">Dec 19</span>
+              </div>
+              <div class="note-sum">When two Tone 3s touch, the first rises like Tone 2 (nǐ hǎo → ní hǎo).</div>
+              <div class="note-chips">
+                <span class="mini-audio">▶ 你好</span>
+                <span class="mini-audio">▶ 很好</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Due Queue -->
+          <div class="due-list" id="duePane" style="display:none;">
+            <div class="due-row">
+              <div class="due-word"><span class="due-hz">迭戈</span><span class="due-py">diégē · Diego</span></div>
+              <span class="pill warn">Shaky · T2</span>
+            </div>
+            <div class="due-row">
+              <div class="due-word"><span class="due-hz">我要一杯</span><span class="due-py">wǒ yào yì bēi</span></div>
+              <span class="pill warn">Due today</span>
+            </div>
+            <div class="due-row">
+              <div class="due-word"><span class="due-hz">热茶</span><span class="due-py">rè chá · hot tea</span></div>
+              <span class="pill warn">Due today</span>
+            </div>
+            <div class="due-row">
+              <div class="due-word"><span class="due-hz">谢谢</span><span class="due-py">xièxie · thanks</span></div>
+              <span class="pill warn">Due today</span>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ============================================================
+         STATE B: DAY 1 (BRAND NEW LEARNER)
+         ============================================================ -->
+    <div class="day1-wrap">
+      <section class="card">
+        <div class="kicker">First Session · Mandarin</div>
+        <h1 style="font-size:28px; font-weight:800; letter-spacing:-0.02em; line-height:1.15;">
+          Your private Mandarin desk.
+        </h1>
+        <p style="font-size:15px; color:var(--muted); line-height:1.55; max-width:560px;">
+          No streaks, no upsells, no canned 200-unit tree. Just a Tutor with real ears that listens to your tones and builds your notebook as you go.
+        </p>
+
+        <div class="step-strip">
+          <div class="step-box">
+            <span class="step-num">Step 1</span>
+            <span class="step-h">Pick your pace</span>
+            <span class="step-p">Brand new, rusty, or ready to jump in—we calibrate on Card 1.</span>
+          </div>
+          <div class="step-box">
+            <span class="step-num">Step 2</span>
+            <span class="step-h">Choose your name</span>
+            <span class="step-p">Hear two natural Chinese versions of your name and pick by ear.</span>
+          </div>
+          <div class="step-box">
+            <span class="step-num">Step 3</span>
+            <span class="step-h">Say your first hello</span>
+            <span class="step-p">30-second tone guide + your first graded spoken phrase.</span>
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:12px; padding-top:4px;">
+          <button class="btn btn-primary" style="padding:13px 24px; font-size:15px;" type="button">▶ Start 2-Minute Intro</button>
+          <button class="btn" type="button">I already know basics →</button>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+<script>
+  const body = document.body;
+  const themeBtn = document.getElementById("themeBtn");
+  const mockThemeBtn = document.getElementById("mockThemeBtn");
+  const closure = document.getElementById("closureBanner");
+
+  function setTheme(mode) {
+    body.setAttribute("data-theme", mode);
+    themeBtn.textContent = mode === "dark" ? "☀" : "☾";
+    mockThemeBtn.textContent = mode === "dark" ? "Light Mode" : "Dark Mode";
+  }
+
+  function setState(st) {
+    body.classList.toggle("state-day1", st === "day1");
+    closure.classList.toggle("show", st === "postrun");
+    document.querySelectorAll(".mock-btn[data-state]").forEach(b => {
+      b.classList.toggle("active", b.dataset.state === st);
+    });
+  }
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("shot") === "1") body.classList.add("shot-mode");
+  if (params.get("theme") === "dark") setTheme("dark");
+  if (params.get("state")) setState(params.get("state"));
+
+  themeBtn.onclick = mockThemeBtn.onclick = () => {
+    setTheme(body.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  };
+  document.querySelectorAll(".mock-btn[data-state]").forEach(b => {
+    b.onclick = () => setState(b.dataset.state);
+  });
+  document.getElementById("dismissClosure").onclick = () => closure.classList.remove("show");
+
+  // Speed toggle cycle
+  const SPEEDS = [
+    { label: "1×", cls: "" },
+    { label: "0.75×", cls: "btn-speed-slow" },
+    { label: "1.2×", cls: "btn-speed-fast" }
+  ];
+  let si = 0;
+  const speedBtn = document.getElementById("speedBtn");
+  speedBtn.onclick = () => {
+    si = (si + 1) % SPEEDS.length;
+    speedBtn.textContent = SPEEDS[si].label;
+    speedBtn.classList.remove("btn-speed-slow", "btn-speed-fast");
+    if (SPEEDS[si].cls) speedBtn.classList.add(SPEEDS[si].cls);
+  };
+
+  // Shelf tabs (Notes vs Due)
+  const notesPane = document.getElementById("notesPane");
+  const duePane = document.getElementById("duePane");
+  document.querySelectorAll("#shelfTabs .seg-tab").forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll("#shelfTabs .seg-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      const showDue = tab.dataset.pane === "due";
+      notesPane.style.display = showDue ? "none" : "flex";
+      duePane.style.display = showDue ? "flex" : "none";
+    };
+  });
+</script>
+</body>
+</html>

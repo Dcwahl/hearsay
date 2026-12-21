@@ -18,6 +18,8 @@ import collections
 import contextlib
 import json
 import os
+import random
+import re
 import sys
 import time
 import unicodedata
@@ -31,6 +33,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 import deck as decklib
+import lexicon as lexlib
 from engine import audio as A
 from engine import minimal_pair, pitch
 from engine.score import Engine
@@ -54,6 +57,11 @@ MAX_PUSHED = 30
 SUMMARY_GRACE_S = 15.0  # reaching the round summary reports the deck finished after this long, unless a chip/Continue came first
 IDLE_NUDGE_S = 300.0    # no learner activity this long: the coach nudges once and stops polling
 LIVE_MAX = 12           # mid-deck telemetry rows kept between two waits
+# Phase 1 learner state. PL_TEST=1 (or PL_LEXICON_DB=:memory:) keeps the real channel's Lexicon in
+# memory too; the "test" channel (verify scripts, test=1) always is, so they never touch data/learner.db.
+LEXICON_DB = os.environ.get("PL_LEXICON_DB", str(ROOT / "data" / "learner.db"))
+if os.environ.get("PL_TEST", "") in ("1", "true"):
+    LEXICON_DB = ":memory:"
 
 
 class State:
@@ -72,9 +80,14 @@ class State:
         self.demo_decks: list[dict] = []
         self.demo_errors: dict = {}
         self.ui_voice = "female"  # last voice the browser asked TTS for (pre-warm target)
+        self.ui_speed = 1.0       # the browser's global playback speed (0.75 pre-warms the slow takes first)
         self.prewarming = 0  # background reference-audio jobs running (verify waits for 0)
         # "real" = the learner's browser; "test" = verify scripts (never shown, never persisted)
         self.coach = {"real": Coach(), "test": Coach()}
+        self.lexicon = {"real": lexlib.Lexicon(None if LEXICON_DB == ":memory:" else LEXICON_DB),
+                        "test": lexlib.Lexicon(None)}
+        self.spines: dict[str, dict | None] = {}
+        self.glossaries: dict[str, dict[str, str]] = {}
         self.loop: asyncio.AbstractEventLoop | None = None
         self.closing = False  # Ctrl+C received: long-lived requests (SSE, long-poll) end now
         self.tasks: set[asyncio.Task] = set()
@@ -212,6 +225,7 @@ async def startup():
             await prewarm(S.engine, d)
 
     spawn(boot())
+    spawn(watch_web())
 
 
 async def keep_warm():
@@ -469,6 +483,10 @@ async def tts(request: Request):
     eng = await engine()
     if body.get("ui") and body.get("voice") in ("female", "male"):
         S.ui_voice = body["voice"]
+    if body.get("ui") and body.get("speed") in (0.75, 1, 1.2):
+        S.ui_speed = float(body["speed"])
+    if body.get("ui"):  # replaying audio on a teach / explain Card is the learner working, not idle
+        S.coach[ns_of(body.get("test"))].last_activity = time.time()
     try:
         ref = await eng.reference(lang, text, body.get("voice", "female"), bool(body.get("slow")))
     except Exception as e:  # noqa: BLE001
@@ -522,6 +540,7 @@ async def score(request: Request):
         S.coach[ns].last_activity = time.time()
         if card.get("focus"):
             res["focus"] = decklib.focus_eval(res, card["focus"])
+        await lexicon_take(ns, card, f, res)
     aid, res = save_take(x, res, "shadow", f)
     summ = summarize(res)
     S.attempts.append(summ)
@@ -725,6 +744,7 @@ def load_demo_decks(eng: Engine):
             S.demo_errors[raw.get("id", "?")] = e.errors
             print(f"[server] demo deck {raw.get('id')!r} invalid: {e.errors}", flush=True)
             continue
+        decklib.attach_word_glosses(d, glossary_for("real", d["lang"]))
         d.update(id=raw["id"], demo=True, warnings=warnings)
         S.demo_decks.append(d)
     print(f"[server] demo decks: {len(S.demo_decks)} ok, {len(S.demo_errors)} invalid", flush=True)
@@ -817,7 +837,10 @@ async def prewarm(eng: Engine, d: dict):
     """Fetch + analyze reference audio for every line of a deck, yielding to live takes."""
     S.prewarming += 1
     try:
-        for text, role, slow in decklib.tts_texts(d):
+        lines = decklib.tts_texts(d)
+        if S.ui_speed < 1:  # global 0.75x plays the natural slow take of every line: warm those first
+            lines = [(t, r, True) for t, r, _ in lines] + [x for x in lines if not x[2]]
+        for text, role, slow in dict.fromkeys(lines):
             voice = S.ui_voice if role == "main" else decklib.other_voice(S.ui_voice)
             while S.inflight:
                 await asyncio.sleep(0.05)
@@ -848,11 +871,20 @@ async def deck_push(request: Request, dry_run: bool = False, test: bool = False)
         return JSONResponse(status_code=422, content={"detail": {
             "message": f"deck rejected: {len(e.errors)} problem(s); fix them all and push again",
             "errors": e.errors}})
+    decklib.attach_word_glosses(clean, glossary_for(ns, clean["lang"]))
     warnings += await check_focus(eng, clean)
     ms = round((time.perf_counter() - t0) * 1000)
     if dry_run:
         return {"ok": True, "dry_run": True, "n_cards": len(clean["cards"]), "warnings": warnings, "validate_ms": ms,
                 "deck": clean}
+    did = await install_deck(ns, eng, clean, warnings)
+    return {"ok": True, "deck_id": did, "n_cards": len(clean["cards"]), "warnings": warnings, "validate_ms": ms,
+            "listeners": len(S.subscribers)}
+
+
+async def install_deck(ns: str, eng: Engine, clean: dict, warnings: list[str]) -> str:
+    """Put a validated deck on the Stage: it becomes the active round, the browser gets it over SSE
+    and its reference audio is pre-warmed."""
     c = S.coach[ns]
     did = clean["id"] or f"deck-{uuid.uuid4().hex[:6]}"
     if any(d["id"] == did for d in S.demo_decks):
@@ -879,8 +911,92 @@ async def deck_push(request: Request, dry_run: bool = False, test: bool = False)
     if ns == "real":
         await broadcast_state(force=True)
         spawn(prewarm(eng, clean))
-    return {"ok": True, "deck_id": did, "n_cards": len(clean["cards"]), "warnings": warnings, "validate_ms": ms,
-            "listeners": len(S.subscribers)}
+    return did
+
+
+LOCAL_PASS = {"cmn": 70, "pt-br": 76}
+
+
+def local_deck_spec(ns: str, lang: str, cluster_id: str | None = None) -> dict | None:
+    """A short self-practice round for when no Tutor is connected (Home Base / Trail): a Spine
+    cluster's chunks, or what's due in the Lexicon topped up from the next cluster. Same Card
+    primitives and validation as a Tutor deck, so takes and finished Cards feed the Lexicon."""
+    lex, spine = S.lexicon[ns], spine_for(lang)
+    items = lex.items(lang)
+    by_key = {lexlib.match_key(i["text"]): i for i in items}
+    sp = lex.spine_progress(lang, spine, items)
+    pool: list[dict] = []
+    if cluster_id:
+        cl = next((c for c in (spine or {}).get("clusters", []) if c["id"] == cluster_id), None)
+        if cl is None:
+            return None
+        title = f"Practice · {cl['title']}"
+        rows = [{"text": it["text"], "gloss": it.get("gloss"), "seen": lexlib.match_key(it["text"]) in by_key,
+                 "known": bool((by_key.get(lexlib.match_key(it["text"])) or {}).get("known"))} for it in cl["items"]]
+        pool = [r for r in rows if not r["known"]] + [r for r in rows if r["known"]]
+    else:
+        due = sorted((i for i in items if i["due"]), key=lambda i: (i["status"] != "shaky", i["box"] == 0))
+        pool = [{"text": i["text"], "gloss": i.get("gloss"), "seen": True, "known": False} for i in due]
+        title = "Quick review"
+        nxt = next((c for c in (sp or {}).get("clusters", []) if c["status"] == "next"), None)
+        if len(pool) < 3 and nxt:
+            cl = next(c for c in spine["clusters"] if c["id"] == nxt["id"])
+            have = {lexlib.match_key(r["text"]) for r in pool}
+            pool += [{"text": it["text"], "gloss": it.get("gloss"), "seen": lexlib.match_key(it["text"]) in by_key,
+                      "known": False} for it in cl["items"] if lexlib.match_key(it["text"]) not in have]
+            title = "Quick review" if len(due) >= 2 else f"Practice · {nxt['title']}"
+    # 2+ syllable chunks only (CLAUDE.md §6), no unfinished "我要一杯…" frames as speaking targets
+    pool = [r for r in pool if len(re.sub(r"[\W_]", "", r["text"])) >= 2]
+    speakable = [r for r in pool if "…" not in r["text"]]
+    if not speakable:
+        return None
+    pick = speakable[:4]
+    new = [r for r in pick if not r["seen"]][:3]
+    pass_score = LOCAL_PASS.get(lang, 75)
+    cards: list[dict] = []
+    if new:
+        cards.append({"type": "teach", "items": [{"text": r["text"], **({"gloss": r["gloss"]} if r["gloss"] else {})} for r in new]})
+    if len(pick) >= 2:
+        ch = pick[:3]
+        ans = random.randrange(len(ch))
+        order = ch[1:ans + 1] + [ch[0]] + ch[ans + 1:]
+        cards.append({"type": "listen_pick", "audio_text": ch[0]["text"], "answer_index": ans,
+                      "choices": [{"label": r["text"], **({"sublabel": r["gloss"]} if r["gloss"] else {})} for r in order]})
+    for r in pick[:3]:
+        cards.append({"type": "shadow", "text": r["text"], **({"gloss": r["gloss"]} if r["gloss"] else {}), "pass_score": pass_score})
+    cue = next((r for r in pick if r["gloss"]), None)
+    if cue:
+        cards.append({"type": "speak_from_cue", "cue": f"Say “{cue['gloss']}”", "target_text": cue["text"], "pass_score": pass_score})
+    return {"lang": lang, "title": title, "style_tag": "self-practice", "coach_intro": "", "cards": cards,
+            "quick_replies": ["Again, slower", "Something new"]}
+
+
+@app.post("/api/deck/local")
+async def deck_local(request: Request):
+    """Home Base / Trail with no Tutor connected: build and start a self-practice round
+    ({lang, cluster_id?}). 404 when there's nothing to practice yet (the page falls back to the intro)."""
+    b = await request.json()
+    ns, lang = ns_of(b.get("test")), _lang(b.get("lang") or "cmn")
+    eng = await engine()
+    spec = local_deck_spec(ns, lang, b.get("cluster_id") or None)
+    if spec is None:
+        raise HTTPException(404, "nothing to practice yet")
+    ann = lambda lg, text: annotate(eng, lg, text)  # noqa: E731
+    for _ in range(2):
+        try:
+            clean, warnings = await asyncio.to_thread(decklib.validate, spec, ann)
+            break
+        except decklib.DeckError as e:  # drop any Card the annotator can't score, then retry once
+            bad = {x.get("card_index") for x in e.errors}
+            spec = {**spec, "cards": [c for k, c in enumerate(spec["cards"]) if k not in bad]}
+            if not spec["cards"]:
+                raise HTTPException(404, "nothing to practice yet") from e
+    else:
+        raise HTTPException(404, "nothing to practice yet")
+    decklib.attach_word_glosses(clean, glossary_for(ns, clean["lang"]))
+    clean["self_practice"] = True
+    did = await install_deck(ns, eng, clean, warnings)
+    return {"ok": True, "deck_id": did, "deck": clean}
 
 
 def new_progress() -> dict:
@@ -922,6 +1038,8 @@ async def deck_card_event(request: Request):
             pr["current"] = i
         elif b.get("outcome") is not None:
             prev = pr["results"].get(str(i), {})
+            if ev == "complete" and prev.get("status") not in ("passed", "struggled", "skipped"):
+                await lexicon_complete(ns, d, i, b.get("status") or "passed", b["outcome"])
             status = b.get("status") or ("passed" if ev == "complete" else "in_progress")
             if ev == "attempt" and prev.get("status") in ("passed", "struggled", "skipped"):
                 status = prev["status"]  # re-practising a finished card keeps its verdict
@@ -940,9 +1058,12 @@ async def auto_complete(ns: str, deck_id: str, token: float, delay: float):
     period (or closed the tab): tell the coach the deck is finished anyway."""
     await asyncio.sleep(delay)
     await S.ready.wait()  # demo decks are only known once the engine has booted
-    pr = S.coach[ns].progress.get(deck_id)
+    c = S.coach[ns]
+    pr = c.progress.get(deck_id)
     if not pr or pr.get("completed") or pr.get("summary_at") != token:
         return  # already reported, or the learner started the deck over
+    if c.active != deck_id and any(d == deck_id for d in c.decks):
+        return  # the Tutor already pushed a newer round: a late report would leak into its wait
     await queue_event(ns, "deck_completed", "", deck_id, None, auto=True)
 
 
@@ -1003,6 +1124,14 @@ async def queue_event(ns: str, kind: str, msg: str, deck_id: str | None, card_in
         pr["current"] = len(d["cards"])
         if ns == "real":
             await broadcast("deck_completed", {"deck_id": d["id"], "auto": auto})
+        if d.get("pushed") and c.active and c.active != d["id"]:
+            # an older round finished after the Tutor pushed a new one: never hand its report to the
+            # new deck's wait; a steering chip tapped on it still reaches the Tutor as a message
+            if not msg or msg == "continue":
+                if ns == "real":
+                    persist()
+                return {"queued": False, "stale": True, "delivered_as": None, **_attach(ns)}
+            kind = delivered_as = "learner_message"
     if msg:
         await add_message(ns, "learner", msg, deck_id=deck_id, kind=kind)
     elif kind == "deck_completed":
@@ -1090,6 +1219,12 @@ def still_working(ns: str) -> dict:
     return out
 
 
+def stale_completion(c: Coach, e: dict) -> bool:
+    """A 'deck finished' event for a deck other than the one now on the Stage (the Tutor pushed a
+    newer round since): dropped so it can't be misread as the new deck finishing instantly."""
+    return e["kind"] == "deck_completed" and bool(c.active) and e.get("deck_id") not in (None, c.active)
+
+
 @app.get("/api/session/wait")
 async def session_wait(timeout_s: float = 40.0, test: bool = False):
     """Long-poll for the coach: returns as soon as the learner finishes a deck or sends a message,
@@ -1107,7 +1242,7 @@ async def session_wait(timeout_s: float = 40.0, test: bool = False):
     try:
         while True:
             now = time.time()
-            events = [e for e in c.queue if now - e["ts"] < EVENT_MAX_AGE_S]
+            events = [e for e in c.queue if now - e["ts"] < EVENT_MAX_AGE_S and not stale_completion(c, e)]
             c.queue = []
             if events:
                 break
@@ -1135,6 +1270,378 @@ async def session_wait(timeout_s: float = 40.0, test: bool = False):
     if ns == "real":
         await broadcast_state()
     return out
+
+
+# --------------------------------------------------------------------- Phase 1: Lexicon + Spine
+
+
+def spine_for(lang: str) -> dict | None:
+    if lang not in S.spines:
+        try:
+            S.spines[lang] = lexlib.load_spine(ROOT, lang)
+        except Exception as e:  # noqa: BLE001 - a broken spine file must not take the server down
+            print(f"[server] spine {lang} unreadable: {e}", flush=True)
+            S.spines[lang] = None
+    return S.spines[lang]
+
+
+def glossary_for(ns: str, lang: str) -> dict[str, str]:
+    """Word -> short English gloss for hover tooltips on speaking Cards.
+    Priority (lowest -> highest): bundled glossary < Spine chunks < learner's Lexicon + target_name."""
+    if lang not in S.glossaries:
+        p = ROOT / "spines" / f"{lang.replace('-', '_')}_glossary.json"
+        try:
+            S.glossaries[lang] = json.loads(p.read_text()) if p.exists() else {}
+        except Exception:  # noqa: BLE001
+            S.glossaries[lang] = {}
+    out = dict(S.glossaries[lang])
+    sp = spine_for(lang)
+    if sp:
+        for cl in sp.get("clusters", []):
+            for it in cl.get("items", []):
+                k = (it.get("text") or "").rstrip("…").strip()
+                if k and it.get("gloss"):
+                    out[k] = it["gloss"]
+    lex = S.lexicon.get(ns)
+    if lex:
+        for it in lex.items(lang):
+            k = (it.get("text") or "").rstrip("…").strip()
+            if k and it.get("gloss"):
+                out[k] = it["gloss"]
+        prof = lex.profile(lang, compact=True)
+        tn = (prof.get("target_name") or "").strip()
+        if tn and prof.get("name"):
+            out[tn] = f"{prof['name']} (your name)"
+    return out
+
+
+def card_gloss(c: dict) -> str | None:
+    t = c["type"]
+    if t == "shadow":
+        return c.get("gloss") or None
+    if t in ("speak_from_cue", "chunk_build"):
+        return c.get("cue") or None
+    if t == "listen_pick":
+        ai = c.get("answer_index")
+        ch = c["choices"][ai] if isinstance(ai, int) and 0 <= ai < len(c["choices"]) else {}
+        return ch.get("sublabel") or None
+    return None
+
+
+def card_lexicon_texts(c: dict) -> list[tuple[str, dict | None, str | None]]:
+    """(phrase, annotation, gloss) a finished card puts into the Lexicon. minimal_pair (isolated
+    contrast words), custom_widget and input_choice are not vocabulary; the Tutor saves names
+    and other choices explicitly with save_learner_note."""
+    t = c["type"]
+    if t == "teach":
+        return [(it["text"], it.get("ann"), it.get("gloss")) for it in c["items"]]
+    if t == "listen_pick":
+        return [(c["audio_text"], c.get("ann"), card_gloss(c))]
+    if t == "chunk_build":
+        return [(c["sentence"], c.get("ann"), card_gloss(c))]
+    if t == "shadow":
+        return [(c["text"], c.get("ann"), card_gloss(c))]
+    if t == "speak_from_cue":
+        return [(c["target_text"], c.get("ann"), card_gloss(c))]
+    return []
+
+
+async def lexicon_changed(ns: str, lang: str):
+    if ns == "real":
+        await broadcast("lexicon", {"lang": lang, "stats": S.lexicon[ns].stats(lang)})
+
+
+def _lex_ns(ns: str, fields: dict | None = None) -> str | None:
+    """Which store a deck event writes to: test traffic -> the in-memory test store; on the real
+    channel only the learner's own takes count (not verify / debug TTS takes)."""
+    if ns == "test":
+        return "test"
+    if fields is not None and fields.get("source", "ui") != "ui":
+        return None
+    return "real"
+
+
+async def lexicon_take(ns: str, card: dict, fields: dict, res: dict):
+    """A speaking take scored on a deck card: log it against the card's phrase. Never fails the take."""
+    lns = _lex_ns(ns, fields)
+    if lns is None or card["type"] not in ("shadow", "speak_from_cue", "teach"):
+        return
+    try:
+        lang, text = res["lang"], (fields.get("text") or res.get("text") or "").strip()
+        pass_score = card.get("pass_score", decklib.DEFAULT_PASS["shadow"])
+        fo = res.get("focus")
+        passed = res["overall_score"] >= pass_score and not (fo and fo.get("gate") and not fo.get("ok"))
+        issue = lexlib.issue_from_result(res)
+        if not passed and not issue:
+            issue = f"focus {fo['text']}" if fo and not fo.get("ok") else None
+        ann = next((a for t, a, _ in card_lexicon_texts(card) if lexlib.norm_text(t) == lexlib.norm_text(text)), None)
+        hit = lexlib.spine_item(spine_for(lang), text)
+        S.lexicon[lns].record_take(lang, text, passed, res["overall_score"], issue, card["type"],
+                                   reading=(hit[1].get("reading") if hit else None) or lexlib.reading_from_ann(lang, ann),
+                                   gloss=(hit[1].get("gloss") if hit else None) or card_gloss(card),
+                                   cluster_id=hit[0]["id"] if hit else None)
+        await lexicon_changed(lns, lang)
+    except Exception as e:  # noqa: BLE001
+        print(f"[server] lexicon take capture failed: {e}", flush=True)
+
+
+async def lexicon_complete(ns: str, d: dict, i: int, status: str, outcome: dict):
+    """A deck card finished (first time): Leitner-review its phrase (+ Spine items inside it)."""
+    lns = _lex_ns(ns)
+    c = d["cards"][i]
+    if c["type"] == "explain" and status in ("passed", "struggled"):
+        try:
+            S.lexicon[lns].save_concept(d["lang"], c["concept_id"], c["title"], c.get("summary"), c.get("sections"),
+                                        [{**x, "reading": lexlib.reading_from_ann(d["lang"], x.get("ann"))}
+                                         for x in c.get("examples") or []])
+            await lexicon_changed(lns, d["lang"])
+        except Exception as e:  # noqa: BLE001
+            print(f"[server] concept capture failed: {e}", flush=True)
+        return
+    if status not in ("passed", "struggled") or not card_lexicon_texts(c):
+        return
+    try:
+        lex, lang, spine = S.lexicon[lns], d["lang"], spine_for(d["lang"])
+        kind = {"listen_pick": "listen", "chunk_build": "build"}.get(c["type"], "spoken")
+        for text, ann, gloss in card_lexicon_texts(c):
+            if c["type"] == "teach":
+                outcome_kind, issue = "expose", None
+            else:
+                outcome_kind = "pass" if status == "passed" else "miss"
+                issue = None
+                if outcome_kind == "miss":
+                    issue = ((outcome.get("tone_misses") or [None])[0] or
+                             {"listen_pick": "misheard in listen & pick", "chunk_build": "word order (build)"}.get(c["type"]) or
+                             ("peeked at the answer" if outcome.get("peeked") else None))
+            lex.capture(lang, text, outcome_kind, kind=kind, ann=ann, gloss=gloss, spine=spine, issue=issue,
+                        score=outcome.get("best_score"), card_type=c["type"])
+        await lexicon_changed(lns, lang)
+    except Exception as e:  # noqa: BLE001
+        print(f"[server] lexicon capture failed: {e}", flush=True)
+
+
+def _lang(lang: str) -> str:
+    if lang not in decklib.LANGS:
+        raise HTTPException(400, f"lang must be one of {decklib.LANGS}")
+    return lang
+
+
+@app.get("/api/lexicon")
+async def get_lexicon(lang: str = "cmn", test: bool = False):
+    """Everything the browser's Lexicon & Spine drawer shows."""
+    lang, lex = _lang(lang), S.lexicon[ns_of(test)]
+    items = lex.items(lang)
+    keep = ("text", "reading", "gloss", "cluster_id", "box", "status", "due", "due_in_days", "last_issue", "seen_count",
+            "spoken_attempts", "spoken_passes", "listen_passes", "last_score", "last_seen_at", "next_due_at")
+    return {"lang": lang, "stats": lex.stats(lang, items), "profile": lex.profile(lang),
+            "items": [{k: it[k] for k in keep} for it in items], "concepts": lex.concepts(lang),
+            "spine": lex.spine_progress(lang, spine_for(lang), items)}
+
+
+@app.get("/api/learner/state")
+async def learner_state(lang: str = "cmn", test: bool = False):
+    """Compact (~200 token) Tutor briefing: profile, stats, due items, weak spots, concepts already
+    explained (concepts_covered, last 15), next Spine cluster."""
+    lang = _lang(lang)
+    return S.lexicon[ns_of(test)].state(lang, spine_for(lang))
+
+
+@app.post("/api/lexicon/upsert")
+async def lexicon_upsert(request: Request):
+    """Explicit Tutor saves: {lang, profile?: {key: value}, items?: [{text, reading?, gloss?, cluster_id?}],
+    concepts?: [{concept_id?, title, summary?, sections?: [{heading?, text}], examples?: [{text, gloss?, tag?}]}]}."""
+    b = await request.json()
+    ns, lang = ns_of(b.get("test")), _lang(b.get("lang"))
+    lex, prof, items = S.lexicon[ns], b.get("profile"), b.get("items")
+    errors = []
+    concepts = _clean_concepts(lang, b.get("concepts"), errors)
+    if prof is not None and not isinstance(prof, dict):
+        errors.append({"field": "profile", "error": "profile must be an object {key: value}"})
+    if isinstance(prof, dict) and prof.get(lexlib.DESK_SVG_KEY) not in (None, ""):
+        svg, why = lexlib.check_desk_svg(prof[lexlib.DESK_SVG_KEY])
+        if svg is None:
+            raise HTTPException(400, f"desk_doodle_svg rejected (nothing saved): {why}")
+        prof = {**prof, lexlib.DESK_SVG_KEY: svg}
+    if items is not None and not isinstance(items, list):
+        errors.append({"field": "items", "error": "items must be a list of {text, reading?, gloss?}"})
+    clean = []
+    for k, it in enumerate(items if isinstance(items, list) else []):
+        it = {"text": it} if isinstance(it, str) else it
+        text = lexlib.norm_text(it.get("text") if isinstance(it, dict) else "")
+        if not text or len(text) > decklib.MAX_TEXT:
+            errors.append({"field": f"items[{k}].text", "error": "need non-empty text (max 200 chars)", "text": text})
+        elif lang == "cmn" and decklib._LATIN_OR_DIGIT.search(text):
+            errors.append({"field": f"items[{k}].text", "error": "cmn text must be hanzi only (put pinyin in reading)",
+                           "text": text})
+        else:
+            clean.append({**it, "text": text})
+    if errors:
+        return JSONResponse(status_code=422, content={"detail": {"message": "nothing saved", "errors": errors}})
+    if prof:
+        lex.set_profile(lang, prof)
+    eng = S.engine if S.ready.is_set() else None
+    saved = []
+    for it in clean:
+        reading = it.get("reading") if isinstance(it.get("reading"), str) else None
+        if not reading and eng is not None:
+            with contextlib.suppress(Exception):
+                reading = lexlib.reading_from_ann(lang, annotate(eng, lang, it["text"]))
+        hit = lexlib.spine_item(spine_for(lang), it["text"])
+        row = lex.expose(lang, it["text"], reading or (hit[1].get("reading") if hit else None),
+                         (it.get("gloss") if isinstance(it.get("gloss"), str) else None) or (hit[1].get("gloss") if hit else None),
+                         it.get("cluster_id") or (hit[0]["id"] if hit else None), overwrite=True)
+        saved.append({k: row[k] for k in ("text", "reading", "gloss", "box", "status")})
+    saved_c = [lex.save_concept(lang, **c) for c in concepts]
+    await lexicon_changed(ns, lang)
+    out = {"ok": True, "profile": lex.profile(lang, compact=True), "items": saved, "stats": lex.stats(lang)}
+    if concepts:
+        out["concepts"] = [{k: c[k] for k in ("id", "title", "summary", "seen_count")} for c in saved_c if c]
+    return out
+
+
+def _clean_concepts(lang: str, raw, errors: list) -> list[dict]:
+    """Validate Tutor-saved concept notes with the explain Card's own rules (title, 1-4 sections,
+    <= 1600 chars, 0-6 examples). Examples get their reading when the engine is up."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        errors.append({"field": "concepts", "error": "concepts must be a list of {concept_id?, title, summary?, sections, examples?}"})
+        return []
+    eng = S.engine if S.ready.is_set() else None
+    out = []
+    for k, x in enumerate(raw):
+        if not isinstance(x, dict):
+            errors.append({"field": f"concepts[{k}]", "error": "concept must be an object"})
+            continue
+        if not x.get("sections") and isinstance(x.get("summary"), str) and x["summary"].strip():
+            x = {**x, "sections": [{"text": x["summary"]}]}   # a one-line note is fine
+        c, errs = {}, []
+
+        def tl(_i, _t, field, text, required=True):
+            text = text.strip() if isinstance(text, str) else ""
+            if not text or len(text) > decklib.MAX_TEXT:
+                errs.append((field, "need non-empty text (max 200 chars)", text))
+            elif lang == "cmn" and decklib._LATIN_OR_DIGIT.search(text):
+                errs.append((field, "cmn example text must be hanzi only", text))
+            elif eng is not None:
+                with contextlib.suppress(Exception):
+                    return annotate(eng, lang, text)
+            return None
+
+        decklib._explain(c, x, lang, k, "explain", lambda _i, _t, f, m, t=None: errs.append((f, m, t)), tl)
+        for f, m, t in errs:
+            errors.append({"field": f"concepts[{k}].{f}", "error": m, **({"text": t} if t is not None else {})})
+        if not errs:
+            out.append({"concept_id": c["concept_id"], "title": c["title"], "summary": c["summary"], "sections": c["sections"],
+                        "examples": [{**e, "reading": lexlib.reading_from_ann(lang, e.get("ann"))} for e in c["examples"]]})
+    return out
+
+
+@app.post("/api/lexicon/reset")
+async def lexicon_reset(request: Request):
+    """Wipe the isolated test store (verify scripts). The learner's real store can't be reset here."""
+    b = await request.json()
+    if ns_of(b.get("test")) != "test":
+        raise HTTPException(403, "only the test store (test=true) can be reset over HTTP")
+    S.lexicon["test"].reset()
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------- dev tracing (local only)
+# The browser batches UI events (card open/close, audio plays, recording, takes, actions, JS errors)
+# into an in-memory ring buffer per channel, plus its latest state snapshot. Nothing is persisted
+# or sent anywhere: it exists so the Tutor / a developer can see what the page actually did.
+TRACE_MAX = 2000
+
+
+class Trace:
+    def __init__(self):
+        self.events: collections.deque = collections.deque(maxlen=TRACE_MAX)
+        self.seq = 0
+        self.dropped = 0
+        self.state: dict | None = None
+        self.state_at = 0.0
+
+    def add(self, events: list, state):
+        for e in events[:500]:
+            if not isinstance(e, dict):
+                continue
+            self.seq += 1
+            if len(self.events) == self.events.maxlen:
+                self.dropped += 1
+            ev = {k: v for k, v in e.items() if k not in ("seq", "rx")}
+            ev.update(seq=self.seq, rx=round(time.time(), 3))
+            self.events.append(ev)
+        if isinstance(state, dict):
+            self.state, self.state_at = state, time.time()
+
+
+TRACES = {"real": Trace(), "test": Trace()}
+# Browser trace kinds that mean a learner is at the page (listening, opening Cards, pressing keys or
+# buttons): they reset the Tutor's idle clock like a take or a card event does.
+ACTIVITY_TRACE_KINDS = {"audio_play", "play_start", "card_open", "key", "click", "action", "rec_start", "speed_change",
+                        "lexicon_tab", "view"}
+
+
+@app.post("/api/debug/trace")
+async def debug_trace_post(request: Request):
+    b = await request.json()
+    ev = b.get("events")
+    if not isinstance(ev, list):
+        raise HTTPException(400, "events must be a list")
+    ns = ns_of(b.get("test"))
+    t = TRACES[ns]
+    t.add(ev, b.get("state"))
+    if any(isinstance(e, dict) and e.get("kind") in ACTIVITY_TRACE_KINDS for e in ev):
+        S.coach[ns].last_activity = time.time()
+    return {"ok": True, "seq": t.seq}
+
+
+@app.get("/api/debug/trace")
+async def debug_trace_get(limit: int = 40, since: int = 0, kind: str = "", test: bool = False):
+    """Newest-last slice of the browser trace. `since` = last seq you saw; `kind` = comma list filter."""
+    t = TRACES[ns_of(test)]
+    kinds = {k.strip() for k in kind.split(",") if k.strip()}
+    ev = [e for e in t.events if e["seq"] > since and (not kinds or e.get("kind") in kinds)]
+    limit = max(1, min(int(limit), TRACE_MAX))
+    return {"events": ev[-limit:], "n_matched": len(ev), "last_seq": t.seq, "buffer": len(t.events),
+            "buffer_max": TRACE_MAX, "dropped": t.dropped}
+
+
+@app.get("/api/debug/state")
+async def debug_state(test: bool = False):
+    """One-glance snapshot: what the server thinks is on the Stage vs. what the browser last reported."""
+    ns = ns_of(test)
+    c, t = S.coach[ns], TRACES[ns]
+    d = find_deck(ns, c.active)
+    pr = c.progress.get(c.active or "", {})
+    cur = pr.get("current")
+    card = d["cards"][cur] if d and isinstance(cur, int) and cur < len(d["cards"]) else None
+    return {
+        "server": {"active_deck": c.active, "deck_title": d and d.get("title"), "n_cards": d and len(d["cards"]),
+                   "current_card": cur, "card_type": card and card["type"], "deck_completed": bool(pr.get("completed")),
+                   "ready": S.ready.is_set(), "sse_listeners": len(S.subscribers)},
+        "tutor": {**coach_state(ns), "queued_events": len(c.queue), "idle_s": round(time.time() - c.last_activity, 1)},
+        "browser": {"state": t.state, "age_s": round(time.time() - t.state_at, 1) if t.state_at else None,
+                    "last_seq": t.seq},
+    }
+
+
+async def watch_web():
+    """Dev auto-reload: tell open pages when a file in web/ changes (the page acts only in Dev mode)."""
+    def snap():
+        return {p.name: p.stat().st_mtime_ns for p in (ROOT / "web").glob("*") if p.is_file()}
+    last = await asyncio.to_thread(snap)
+    while not S.closing:
+        await asyncio.sleep(0.5)
+        try:
+            cur = await asyncio.to_thread(snap)
+        except OSError:
+            continue
+        changed = sorted(k for k in cur.keys() | last.keys() if cur.get(k) != last.get(k))
+        last = cur
+        if changed:
+            await broadcast("reload", {"files": changed})
 
 
 @app.get("/api/events")

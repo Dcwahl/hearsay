@@ -31,7 +31,8 @@ OUT = ROOT / "cache" / "verify"
 results: dict = {"gates": {}, "details": {}}
 ALL_TYPES = ("teach", "listen_pick", "chunk_build", "shadow", "speak_from_cue", "minimal_pair", "custom_widget")
 MCP_TOOLS = {"push_deck_and_wait", "wait_for_learner", "send_coach_message", "get_recent_attempts",
-             "get_phoneme_weaknesses", "push_shadowing_drill", "push_minimal_pair"}
+             "get_phoneme_weaknesses", "push_shadowing_drill", "push_minimal_pair",
+             "get_learner_state", "save_learner_note", "debug_trace"}   # Phase 1 tools
 
 
 def gate(name, ok, info=""):
@@ -238,7 +239,7 @@ async def _mcp_session():
 def step_mcp():
     print("\n5. MCP stdio bridge (PL_TEST=1)")
     out = asyncio.run(_mcp_session())
-    gate("MCP exposes the 3 v2 tools + 4 v1 tools", set(out["tools"]) == MCP_TOOLS, ", ".join(out["tools"]))
+    gate("MCP exposes the 3 v2 + 4 v1 + 3 Phase 1 tools", set(out["tools"]) == MCP_TOOLS, ", ".join(out["tools"]))
     p = out["push"]
     gate("push_deck_and_wait pushes then long-polls (still_working)", p.get("status") == "still_working"
          and p.get("pushed", {}).get("n_cards") == 2, f"{out['push_s']:.2f} s, deck {p.get('pushed', {}).get('deck_id')}")
@@ -270,7 +271,7 @@ def main():
         gate("test traffic never reaches the learner's browser session", same,
              f"real decks {len(real_after['pushed'])}, real messages {len(real_after['coach_messages'])} (unchanged)")
         assets = {p: cli.get(BASE + p).status_code for p in
-                  ("/", "/web/core.js", "/web/practice.js", "/web/deck.js", "/web/coach.js", "/web/main.js")}
+                  ("/", "/web/core.js", "/web/deck.js", "/web/lexicon.js", "/web/coach.js", "/web/main.js")}
         gate("UI assets served", all(v == 200 for v in assets.values()), str(assets))
     finally:
         if proc:

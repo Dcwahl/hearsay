@@ -30,7 +30,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)  # keep the client's stderr
 mcp = MCPServer("pronunciation-loop", instructions=(
     "Live pronunciation coach for a learner practising Mandarin (cmn) and Brazilian Portuguese (pt-br) in a local "
     "browser app. Drive sessions with push_deck_and_wait; when it returns status 'still_working', call "
-    "wait_for_learner again immediately with no chat output. The learner talks to you from the browser's Coach Bar, "
+    "wait_for_learner again immediately with no chat output. The learner talks to you from the browser's Tutor Bar, "
     "so answer with send_coach_message or the next deck, not in the terminal."))
 
 
@@ -100,6 +100,27 @@ def push_deck_and_wait(lang: str, title: str, cards: list[dict[str, Any]], coach
       sandboxed iframe with no network; window.DeckBridge offers playTTS(text,{slow}),
       scoreAudio(expectedText,{prompt}) -> /api/score result, complete(summaryObj) (summary.status
       "passed"|"struggled" colours the progress pill). Inline all JS/CSS.
+    - {"type":"input_choice","prompt","input"?:{"placeholder"?,"default"?,"label"?},
+       "choices"?:[{"id"?,"text","reading"?,"description"?,"speak_text"?}] (2-4),"submit_label"?}
+      text field and/or pick-one cards (onboarding: the learner's name, then a Chinese name). Either
+      input, choices, or both. speak_text is target-language audio played when the choice is tapped.
+      submit_label may contain {choice} (the picked text). Reports input_value / selected_id /
+      selected_text in card_results.
+    - {"type":"explain","concept_id"?,"title","summary"?,"sections":[{"heading"?,"text"}] (1-4),
+       "examples"?:[{"text","gloss"?,"tag"?}] (0-6),"cta_label"?:"Got it →"}  a 30-second mini-lesson
+      before testing a NEW concept (tones, 3-3 sandhi, 吗 questions, 不 negation, measure words).
+      Section text is plain English with **bold** / *italic* (<= 1600 chars total); examples are
+      target-language chunks the learner taps to hear. Each example's reading is filled in for you
+      (cmn: post-sandhi spoken pinyin, e.g. 你好 -> ní hǎo), so examples[].tag is ONLY a short
+      tone/grammar label ("T3+T3", "T1+T2", "question", "measure word"): never put pinyin in tag.
+      Finishing it saves the concept to their Notes (concepts_covered in get_learner_state): never
+      re-explain a covered concept unasked. concept_id defaults to a slug of the title; reuse the
+      same id for the same concept.
+
+    The learner lands on Home Base (their desk) between rounds. A round you push while they're on
+    the desk waits there ("Ready") until they sit down; if they asked for it (Sit down, a Trail stop,
+    the ask bar) it opens at once. learner_message "Back to desk (taking a breather)" means they
+    left the summary for the desk: push the next round anyway (it waits for them), keep it short.
     """
     pushed = _call("POST", "/api/deck/push", json={
         "lang": lang, "title": title, "cards": cards, "coach_intro": coach_intro, "style_tag": style_tag,
@@ -133,6 +154,51 @@ def send_coach_message(text: str, quick_replies: list[str] | None = None, wait: 
     if "error" in sent or not wait:
         return sent
     return _wait(timeout_s)
+
+
+# ------------------------------------------------------------------ Phase 1: learner state (Lexicon + Spine)
+
+
+@mcp.tool()
+def get_learner_state(lang: str = "cmn") -> dict:
+    """Compact briefing on the learner (~200 tokens): call it at the start of every session.
+
+    Returns profile (name, level, target_name, target_name_reading, has_desk_doodle?, ...), stats {total, solid, shaky,
+    due_today}, due_today (up to 6 {text, reading?, gloss?, issue?}: shaky items first),
+    known_solid (texts they can already use), recurring_weaknesses (repeated issues such as
+    "T2 heard as T3 on 迭 (×3)"), concepts_covered (the last 15 concepts an explain Card taught:
+    {id, title, summary, last_seen}; check it and profile.level before designing a deck) and, for
+    Mandarin, spine {completed_clusters, next_cluster {id, title, progress, unseen | to_review}}
+    from the starter Spine. The Lexicon updates itself
+    whenever a deck card finishes or a take is scored on one: you never need to log practice."""
+    return _call("GET", "/api/learner/state", params={"lang": lang})
+
+
+@mcp.tool()
+def save_learner_note(lang: str, profile: dict[str, Any] | None = None,
+                      items: list[dict[str, Any]] | None = None,
+                      concepts: list[dict[str, Any]] | None = None) -> dict:
+    """Save something the auto-capture can't know: profile facts, explicit Lexicon items, notes.
+
+    profile: {key: value} merged into the learner profile, e.g. {"name": "Diego", "level": "novice",
+    "target_name": "迭戈", "target_name_reading": "Diégē"} (a null/empty value deletes the key).
+    level is "novice" | "beginner" | "intermediate" (set at onboarding; it drives deck pacing).
+    items: [{text, reading?, gloss?, cluster_id?}] added to the Lexicon as seen (box 0, due now)
+    or updated in place; cmn text must be hanzi (put pinyin in reading).
+    concepts: [{concept_id?, title, summary?, sections?: [{heading?, text}], examples?: [{text,
+    gloss?, tag?}]}] saved to the learner's Notes, e.g. after answering a "why?" in the Tutor Bar
+    (explain Cards save themselves). Same limits as the explain Card.
+
+    profile.desk_doodle_svg (optional, occasional): a small keepsake drawn on the learner's Home
+    Base desk, e.g. when they finish a Spine cluster or learn a fun word (珍珠奶茶). One inline
+    <svg viewBox="0 0 120 120"> (<= 8 KB) of plain shapes/text only: svg g path circle ellipse rect
+    line polyline polygon text tspan. Colour it with the theme variables so it fits Light and
+    Dark: var(--accent) var(--ok-tile) var(--ok-fg) var(--warn-bg) var(--border-ink) var(--surface)
+    (class="steam" adds the gentle float). Scripts, styles, images, <use>, animation, on* handlers,
+    href and url() are rejected/stripped (an unsafe one fails with HTTP 400, nothing saved); "" removes
+    it. get_learner_state only reports has_desk_doodle: true, never the SVG itself."""
+    return _call("POST", "/api/lexicon/upsert", json={"lang": lang, "profile": profile, "items": items,
+                                                      "concepts": concepts})
 
 
 # ------------------------------------------------------------------ v1 tools (still supported)
@@ -177,6 +243,22 @@ def push_minimal_pair(lang: str, word_a: str, gloss_a: str, word_b: str, gloss_b
         "lang": lang, "mode": "pair",
         "prompt": {"a": {"text": word_a, "gloss": gloss_a}, "b": {"text": word_b, "gloss": gloss_b},
                    "target": target, "coaching_note": coaching_note}})
+
+
+@mcp.tool()
+def debug_trace(limit: int = 40, kind: str = "", since: int = 0) -> dict:
+    """Debugging only: call this ONLY when the learner reports something broken or confusing in the
+    browser ("Listen plays the wrong line", "the button does nothing"), never as part of a normal
+    session. Returns {state, trace}: state = what the server thinks is on the Stage (active deck,
+    current card + type, SSE listeners, Tutor attached / waiting) next to the browser's last reported
+    snapshot (deck, card, view, settings, recording / scoring flags) and its age; trace = the newest
+    `limit` browser events (default 40, oldest first): card_open / card_close, play_start / play_end
+    (play_id, gen, label, how it ended), rec_start / rec_stop, take (score, latency), action (a
+    shortcut or button), tutor_send, error. `kind` filters with a comma list (e.g. "play_start,play_end");
+    pass the previous trace.last_seq as `since` to get only newer events."""
+    limit = max(1, min(int(limit), 200))
+    return {"state": _call("GET", "/api/debug/state"),
+            "trace": _call("GET", "/api/debug/trace", params={"limit": limit, "kind": kind, "since": since})}
 
 
 if __name__ == "__main__":

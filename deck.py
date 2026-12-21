@@ -13,13 +13,16 @@ import re
 import unicodedata
 from typing import Callable
 
-CARD_TYPES = ("teach", "listen_pick", "chunk_build", "shadow", "speak_from_cue", "minimal_pair", "custom_widget")
+CARD_TYPES = ("teach", "listen_pick", "chunk_build", "shadow", "speak_from_cue", "minimal_pair", "custom_widget",
+              "input_choice", "explain")
 LANGS = ("cmn", "pt-br")
 MAX_CARDS = 20
 MAX_TEXT = 200  # chars per target-language string
 MAX_WIDGET_BYTES = 200_000
 DEFAULT_QUICK_REPLIES = ["Good pace — continue", "More speaking", "Drill what I missed", "Make it harder"]
 DEFAULT_PASS = {"shadow": 78, "speak_from_cue": 75}
+EXPLAIN_MAX_BODY = 1600  # chars over all sections: a mini-lesson, not a textbook chapter
+EXPLAIN_MAX_EXAMPLES = 6
 
 _HANZI = re.compile(r"[㐀-鿿豈-﫿]")
 _LATIN_OR_DIGIT = re.compile(r"[A-Za-z0-9０-９]+")
@@ -168,20 +171,35 @@ def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, li
             c["audio_text"] = _s(raw.get("audio_text"))
             ch = raw.get("choices")
             if not isinstance(ch, list) or not 2 <= len(ch) <= 4:
-                err(i, ctype, "choices", "listen_pick needs 2-4 choices ({label, sublabel?})")
+                err(i, ctype, "choices", "listen_pick needs 2-4 choices ({label, sublabel?, speak_text?})")
                 ch = []
             choices = []
             for k, x in enumerate(ch):
                 x = {"label": x} if isinstance(x, str) else (dict(x) if isinstance(x, dict) else {})
-                if not _s(x.get("label")):
+                lbl = _s(x.get("label"))
+                if not lbl:
                     err(i, ctype, f"choices[{k}].label", "choice needs a non-empty label")
+                else:
+                    x["label"] = lbl
+                    x["ann"] = _label_ann(lang, lbl, annotate)
+                st = x.get("speak_text")
+                if st is not None:
+                    st_ann = tl(i, ctype, f"choices[{k}].speak_text", st, required=False)
+                    x["speak_text"] = _s(st) if st_ann else None
+                elif x.get("ann") and x["ann"].get("units"):
+                    x["speak_text"] = lbl
+                else:
+                    x["speak_text"] = None
                 choices.append(x)
             c["choices"] = choices
             ai = raw.get("answer_index")
             if ai is None:
-                ai = next((k for k, x in enumerate(choices) if _s(x.get("label")) == c["audio_text"]), None)
+                ai = next((k for k, x in enumerate(choices)
+                           if _s(x.get("label")) == c["audio_text"] or x.get("speak_text") == c["audio_text"]), None)
             if not isinstance(ai, int) or isinstance(ai, bool) or not 0 <= ai < len(choices):
                 err(i, ctype, "answer_index", f"answer_index must be an integer 0..{max(0, len(choices) - 1)}", ai)
+            elif not choices[ai].get("speak_text") and c["audio_text"]:
+                choices[ai]["speak_text"] = c["audio_text"]
             c["answer_index"] = ai
             c["slow_allowed"] = bool(raw.get("slow_allowed", True))
             c["prompt"] = _s(raw.get("prompt")) or "Which did you hear?"
@@ -219,6 +237,8 @@ def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, li
             c["text"] = _s(raw.get("text"))
             c["pass_score"] = _score(raw.get("pass_score"), DEFAULT_PASS["shadow"], i, ctype, err)
             c["focus"] = _focus(raw.get("focus"), c["ann"], lang, annotate, lambda f, m, t=None: err(i, ctype, f, m, t))
+            if isinstance(raw.get("word_glosses"), dict):
+                c["word_glosses"] = {str(k).strip(): _s(v)[:80] for k, v in raw["word_glosses"].items() if _s(v)}
 
         elif ctype == "speak_from_cue":
             c["ann"] = tl(i, ctype, "target_text", raw.get("target_text"))
@@ -236,6 +256,8 @@ def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, li
             c["partner_line"] = pl
             c["pass_score"] = _score(raw.get("pass_score"), DEFAULT_PASS["speak_from_cue"], i, ctype, err)
             c["focus"] = _focus(raw.get("focus"), c["ann"], lang, annotate, lambda f, m, t=None: err(i, ctype, f, m, t))
+            if isinstance(raw.get("word_glosses"), dict):
+                c["word_glosses"] = {str(k).strip(): _s(v)[:80] for k, v in raw["word_glosses"].items() if _s(v)}
 
         elif ctype == "minimal_pair":
             a, b = _s(raw.get("word_a")), _s(raw.get("word_b"))
@@ -270,12 +292,19 @@ def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, li
                 h = 420
             c["height"] = h
 
+        elif ctype == "input_choice":
+            _input_choice(c, raw, lang, i, ctype, err, tl, annotate)
+
+        elif ctype == "explain":
+            _explain(c, raw, lang, i, ctype, err, tl)
+
         if len(errors) == n0:
             c["type"] = ctype
             out_cards.append(c)
 
     if errors:
         raise DeckError(errors)
+    _backfill_listen_pick_speak_text(out_cards)
     clean = {
         "id": _ID.sub("-", _s(deck.get("id")))[:64].strip("-") or None,
         "lang": lang, "title": title[:120],
@@ -285,6 +314,208 @@ def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, li
         "cards": out_cards,
     }
     return clean, warnings
+
+
+def _norm_reading(s: str) -> str:
+    return re.sub(r"[\s·•]+", "", unicodedata.normalize("NFC", s or "")).lower()
+
+
+def _ann_reading(ann: dict | None) -> str:
+    units = (ann or {}).get("units") or []
+    return _norm_reading(" ".join((u.get("surface") or u.get("pinyin") or "") for u in units))
+
+
+def _backfill_listen_pick_speak_text(cards: list[dict]) -> None:
+    """When a listen_pick choice uses pinyin labels (e.g. 'tāng' / 'táng') without explicit
+    speak_text, match against annotated target-language items elsewhere in the same deck."""
+    by_py: dict[str, str] = {}
+    def rec(text, ann):
+        py = _ann_reading(ann)
+        if text and py and py not in by_py:
+            by_py[py] = text
+    for c in cards:
+        t = c.get("type")
+        if t == "listen_pick":
+            rec(c.get("audio_text"), c.get("ann"))
+        elif t == "teach":
+            for it in c.get("items") or []:
+                rec(it.get("text"), it.get("ann"))
+        elif t == "explain":
+            for ex in c.get("examples") or []:
+                rec(ex.get("text"), ex.get("ann"))
+        elif t == "shadow":
+            rec(c.get("text"), c.get("ann"))
+        elif t == "speak_from_cue":
+            rec(c.get("target_text"), c.get("ann"))
+        elif t == "minimal_pair":
+            rec(c.get("word_a"), c.get("ann_a"))
+            rec(c.get("word_b"), c.get("ann_b"))
+    if not by_py:
+        return
+    for c in cards:
+        if c.get("type") != "listen_pick":
+            continue
+        for x in c.get("choices") or []:
+            if not x.get("speak_text"):
+                hit = by_py.get(_norm_reading(x.get("label")))
+                if hit:
+                    x["speak_text"] = hit
+
+
+def _label_ann(lang, label, annotate):
+    """Best-effort ruby for a listen_pick choice label written in the target script (cmn only):
+    labels may be English ("greeting"), so a label that can't be annotated just has no reading."""
+    if lang != "cmn" or not _HANZI.search(label) or _LATIN_OR_DIGIT.search(label):
+        return None
+    try:
+        return {"units": annotate(lang, label).get("units")}
+    except Exception:  # noqa: BLE001 - never scored, purely visual
+        return None
+
+
+def _input_choice(c, raw, lang, i, ctype, err, tl, annotate):
+    """input_choice: a text field, 2-4 selectable choice cards, or both (onboarding / personalisation).
+    Choice `text` is display text (any script); `speak_text` is target-language audio, validated and
+    pre-warmed like a teach line; a hanzi-only cmn choice without one is spoken as its own text. `reading`
+    defaults to the choice text's own pinyin. Completing the card reports {input_value?, selected_id?, selected_text?}."""
+    c["prompt"] = _s(raw.get("prompt")) or "Your answer"
+    c["submit_label"] = (_s(raw.get("submit_label")) or "Continue →")[:60]
+    inp = raw.get("input")
+    if inp is True:
+        inp = {}
+    if inp is not None and not isinstance(inp, dict):
+        err(i, ctype, "input", "input must be an object {placeholder?, default?, label?}", inp)
+        inp = None
+    if inp is not None:
+        inp = {k: _s(inp.get(k))[:120] for k in ("placeholder", "default", "label")}
+    c["input"] = inp
+    ch = raw.get("choices")
+    choices = []
+    if ch is not None:
+        if not isinstance(ch, list) or not 2 <= len(ch) <= 4:
+            err(i, ctype, "choices", "input_choice choices must be a list of 2-4 {id?, text, reading?, description?, "
+                "speak_text?}")
+            ch = []
+        ids = set()
+        for k, x in enumerate(ch):
+            x = {"text": x} if isinstance(x, str) else (dict(x) if isinstance(x, dict) else None)
+            if x is None:
+                err(i, ctype, f"choices[{k}]", "choice must be an object")
+                continue
+            x["text"] = _s(x.get("text"))
+            if not x["text"]:
+                err(i, ctype, f"choices[{k}].text", "choice needs non-empty text")
+            x["id"] = _ID.sub("-", _s(x.get("id")))[:40].strip("-") or f"c{k + 1}"
+            if x["id"] in ids:
+                err(i, ctype, f"choices[{k}].id", "choice ids must be unique", x["id"])
+            ids.add(x["id"])
+            for f in ("reading", "description"):
+                if x.get(f) is not None and not isinstance(x.get(f), str):
+                    err(i, ctype, f"choices[{k}].{f}", "must be a string")
+                x[f] = _s(x.get(f))[:160]
+            own = _label_ann(lang, x["text"], annotate) if x["text"] else None   # the choice text's own pinyin
+            st = x.get("speak_text")
+            if st is not None:
+                x["ann"] = tl(i, ctype, f"choices[{k}].speak_text", st, required=False)
+                x["speak_text"] = _s(st) or None
+            elif own and own.get("units"):
+                x["speak_text"], x["ann"] = x["text"], own
+            else:
+                x["speak_text"], x["ann"] = None, None
+            if not x["reading"] and own and own.get("units"):
+                x["reading"] = " ".join(u.get("surface") or u.get("pinyin") for u in own["units"])
+            choices.append(x)
+    c["choices"] = choices
+    if inp is None and not choices:
+        err(i, ctype, "input", "input_choice needs an input, choices, or both")
+
+
+_SLUG = re.compile(r"[^a-z0-9]+")
+
+
+def concept_slug(lang: str, title: str) -> str:
+    """'The 4 Mandarin Tones' -> 'cmn-the-4-mandarin-tones' (ASCII only; a title with no ASCII
+    letters still gets a stable id from its code points)."""
+    base = _SLUG.sub("-", unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower()).strip("-")
+    if not base:
+        base = "-".join(f"{ord(ch):x}" for ch in title if not ch.isspace())[:48]
+    return f"{lang}-{base}"[:64].strip("-")
+
+
+def strip_md(text: str) -> str:
+    return re.sub(r"\*\*(.+?)\*\*|\*(.+?)\*", lambda m: m.group(1) or m.group(2), text)
+
+
+def _first_sentence(text: str) -> str:
+    t = strip_md(text).strip()
+    m = re.match(r"(.+?(?:[.!?](?=\s|$)|[。！？]))", t, re.S)
+    return (m.group(1) if m else t)[:220]
+
+
+def _explain(c, raw, lang, i, ctype, err, tl):
+    """explain: a short concept mini-lesson (tones, sandhi, a grammar pattern) with tappable audio
+    examples. Saved to the learner's Notes (learner_concepts) when the card is finished.
+    Section text is plain text with **bold** / *italic*; the browser escapes everything else."""
+    title = raw.get("title")
+    if not isinstance(title, str) or not title.strip():
+        err(i, ctype, "title", "explain needs a non-empty title")
+        title = ""
+    elif len(title.strip()) > 120:
+        err(i, ctype, "title", f"title too long ({len(title.strip())} chars, max 120)", title)
+    c["title"] = _s(title)[:120]
+    cid = raw.get("concept_id")
+    if cid is not None and not isinstance(cid, str):
+        err(i, ctype, "concept_id", "concept_id must be a slug string like 'cmn-4-tones'", cid)
+        cid = None
+    cid = _SLUG.sub("-", _s(cid).lower()).strip("-")[:64]
+    c["concept_id"] = cid or (concept_slug(lang, c["title"]) if c["title"] else "")
+    secs = raw.get("sections")
+    if not isinstance(secs, list) or not 1 <= len(secs) <= 4:
+        err(i, ctype, "sections", "explain needs 1-4 sections ({heading?, text})")
+        secs = []
+    sections, body = [], 0
+    for k, x in enumerate(secs):
+        x = {"text": x} if isinstance(x, str) else (dict(x) if isinstance(x, dict) else None)
+        if x is None or not _s(x.get("text")):
+            err(i, ctype, f"sections[{k}].text", "each section needs non-empty text")
+            continue
+        if x.get("heading") is not None and not isinstance(x.get("heading"), str):
+            err(i, ctype, f"sections[{k}].heading", "heading must be a string")
+        sec = {"heading": _s(x.get("heading"))[:120], "text": _s(x.get("text"))}
+        body += len(sec["heading"]) + len(sec["text"])
+        sections.append(sec)
+    if body > EXPLAIN_MAX_BODY:
+        err(i, ctype, "sections", f"too much text ({body} chars, max {EXPLAIN_MAX_BODY}): keep it to a 30-second read "
+            "and split bigger topics over several rounds")
+    c["sections"] = sections
+    summ = raw.get("summary")
+    if summ is not None and not isinstance(summ, str):
+        err(i, ctype, "summary", "summary must be a one-sentence string")
+        summ = None
+    elif summ and len(summ.strip()) > 220:
+        err(i, ctype, "summary", f"summary too long ({len(summ.strip())} chars, max 220): one sentence", summ)
+    c["summary"] = _s(summ)[:220] or (_first_sentence(sections[0]["text"]) if sections else "")
+    exs = raw.get("examples") or []
+    if not isinstance(exs, list) or len(exs) > EXPLAIN_MAX_EXAMPLES:
+        err(i, ctype, "examples", f"examples must be a list of 0-{EXPLAIN_MAX_EXAMPLES} {{text, gloss?, tag?}}")
+        exs = []
+    examples = []
+    for k, x in enumerate(exs):
+        x = {"text": x} if isinstance(x, str) else (dict(x) if isinstance(x, dict) else None)
+        if x is None:
+            err(i, ctype, f"examples[{k}]", "example must be an object {text, gloss?, tag?}")
+            continue
+        for f in ("gloss", "tag"):
+            if x.get(f) is not None and not isinstance(x.get(f), str):
+                err(i, ctype, f"examples[{k}].{f}", "must be a string")
+        ex = {"text": _s(x.get("text")), "gloss": _s(x.get("gloss"))[:80], "tag": _s(x.get("tag"))[:24]}
+        ex["ann"] = tl(i, ctype, f"examples[{k}].text", x.get("text"))
+        examples.append(ex)
+    c["examples"] = examples
+    cta = raw.get("cta_label")
+    if cta is not None and not isinstance(cta, str):
+        err(i, ctype, "cta_label", "cta_label must be a string")
+    c["cta_label"] = (_s(cta) or "Got it →")[:60]
 
 
 def _norm_word(w: str) -> str:
@@ -379,6 +610,9 @@ def tts_texts(deck: dict) -> list[tuple[str, str, bool]]:
             out.append((c["audio_text"], "main", False))
             if c.get("slow_allowed"):
                 out.append((c["audio_text"], "main", True))
+            for x in c.get("choices") or []:
+                if x.get("speak_text"):
+                    out.append((x["speak_text"], "main", False))
         elif t == "chunk_build":
             out.append((c["sentence"], "main", False))
         elif t == "shadow":
@@ -389,6 +623,10 @@ def tts_texts(deck: dict) -> list[tuple[str, str, bool]]:
             out.append((c["target_text"], "main", False))
         elif t == "minimal_pair":
             out += [(c["word_a"], "main", False), (c["word_b"], "main", False)]
+        elif t == "input_choice":
+            out += [(x["speak_text"], "main", False) for x in c.get("choices") or [] if x.get("speak_text")]
+        elif t == "explain":
+            out += [(x["text"], "main", False) for x in c.get("examples") or []]
     seen, uniq = set(), []
     for x in out:
         if x not in seen:
@@ -397,19 +635,69 @@ def tts_texts(deck: dict) -> list[tuple[str, str, bool]]:
     return uniq
 
 
+def resolve_gloss_spans(lang: str, ann: dict | None, glossary: dict[str, str],
+                        extra: dict[str, str] | None = None) -> list[dict]:
+    """Attach word-level hover glosses to a Card's annotated units via greedy longest-match.
+    Returns [{start, end, text, gloss}] (inclusive unit indices). Never raises."""
+    if not ann:
+        return []
+    merged = {**glossary, **(extra or {})}
+    if not merged:
+        return []
+    spans: list[dict] = []
+    if lang == "cmn":
+        units = ann.get("units") or []
+        n, i = len(units), 0
+        while i < n:
+            matched = None
+            for length in range(min(4, n - i), 0, -1):
+                w = "".join(units[k]["text"] for k in range(i, i + length))
+                g = merged.get(w)
+                if g:
+                    matched = (length, w, g)
+                    break
+            if matched:
+                length, w, g = matched
+                spans.append({"start": i, "end": i + length - 1, "text": w, "gloss": g})
+                i += length
+            else:
+                i += 1
+    else:
+        low = {_norm_word(k): v for k, v in merged.items() if _norm_word(k)}
+        for w in ann.get("words") or []:
+            g = low.get(_norm_word(w.get("text", "")))
+            if g:
+                spans.append({"start": w["i"], "end": w["i"], "text": w["text"], "gloss": g})
+    return spans
+
+
+def attach_word_glosses(deck: dict, glossary: dict[str, str]) -> None:
+    """Populate `gloss_spans` on speaking Cards (shadow, speak_from_cue) in place."""
+    lang = deck.get("lang", "cmn")
+    for c in deck.get("cards") or []:
+        if c.get("type") in ("shadow", "speak_from_cue"):
+            spans = resolve_gloss_spans(lang, c.get("ann"), glossary, c.get("word_glosses"))
+            if spans:
+                c["gloss_spans"] = spans
+
+
 def card_text(c: dict) -> str:
     t = c["type"]
     return {"teach": lambda: " / ".join(it["text"] for it in c["items"]), "listen_pick": lambda: c["audio_text"],
             "chunk_build": lambda: c["sentence"], "shadow": lambda: c["text"], "speak_from_cue": lambda: c["target_text"],
             "minimal_pair": lambda: f"{c['word_a']} / {c['word_b']}",
-            "custom_widget": lambda: c.get("title") or "custom widget"}[t]()
+            "custom_widget": lambda: c.get("title") or "custom widget",
+            "input_choice": lambda: c.get("prompt") or "input",
+            "explain": lambda: c.get("title") or "explain"}[t]()
 
 
 _KEEP = ("correct", "chosen_index", "replays", "correct_first_try", "wrong_checks", "n_takes", "first_score", "best_score",
          "pass_score", "peeked", "hint_used", "flagged", "tone_misses", "tone_shaky", "focus", "passes", "attempts", "reps",
-         "verdicts", "test_takes", "summary", "skipped")
+         "verdicts", "test_takes", "summary", "skipped", "input_value", "selected_id", "selected_text", "concept_id",
+         "examples_played")
 _LIVE_KEEP = ("correct", "chosen_index", "wrong_checks", "solved", "n_takes", "best_score", "pass_score", "peeked",
-              "hint_used", "focus", "passes", "attempts", "reps", "last_take", "summary")
+              "hint_used", "focus", "passes", "attempts", "reps", "last_take", "summary", "input_value", "selected_id",
+              "selected_text", "examples_played")
 
 
 def compact_results(deck: dict, progress: dict) -> list[dict]:
