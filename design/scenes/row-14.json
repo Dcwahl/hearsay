@@ -41,7 +41,7 @@
       "then": [{"beat": "narrate", "text": "She stops chewing."}]},
     {"beat": "line", "who": "auntie", "text": "我去上海。", "hidden": true},
     {"beat": "choice", "prompt": "Where is she going?", "options": [
-      {"label": "Shanghai", "then": [{"beat": "narrate", "text": "{上海}. A lovely city, and nowhere near the one on your ticket."}]},
+      {"label": "Shanghai", "answer": true, "then": [{"beat": "narrate", "text": "{上海}. A lovely city, and nowhere near the one on your ticket."}]},
       {"label": "Taipei, like you", "then": [{"beat": "narrate", "text": "If only. That was {上海}, which is nowhere near the city on your ticket."}]}]},
     {"beat": "narrate", "text": "She’s probably confused. You’ll just check with somebody else.", "next": "Turn around"},
     {"beat": "picture", "show": ["candy", "egg", "hats"]},
@@ -55,7 +55,7 @@
     {"beat": "line", "who": "crew", "text": "你好！我们去台北。", "hidden": true},
     {"beat": "choice", "prompt": "So who’s on the wrong plane?", "options": [
       {"label": "Me", "then": [{"beat": "narrate", "text": "You’re halfway out of your seatbelt when you hear it again in your head: {我们去台北}. *We’re* going to Taipei. You sit back down."}]},
-      {"label": "Everybody else", "then": [{"beat": "narrate", "text": "{我们去台北}. Twenty-six yellow hats turn to look at one another."}]}]},
+      {"label": "Everybody else", "answer": true, "then": [{"beat": "narrate", "text": "{我们去台北}. Twenty-six yellow hats turn to look at one another."}]}]},
     {"beat": "narrate", "text": "Nobody moves for a while. Then the woman by the window shrugs and reaches back into her bag."},
     {"beat": "line", "who": "auntie", "text": "很好！我去台北！"},
     {"beat": "line", "who": "auntie", "text": "要鸡蛋吗？"},

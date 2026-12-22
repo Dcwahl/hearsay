@@ -20,6 +20,10 @@
 .scene-log .bubble { align-items: center; }
 .scene-log .bubble.you { align-self: flex-end; background: var(--ok-tile); box-shadow: var(--shadow-xs); }
 .scene-log .bubble.playing .line-play { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.scene-log .bubble.playing { outline: 3px solid var(--warn-fg); outline-offset: 2px; }
+.scene-log > * { transition: opacity 0.2s; }
+.scene-log.replaying > :not(.playing) { opacity: 0.4; }
+.scene-log .mark { align-self: flex-end; }
 .scene-log .line-play { cursor: pointer; }
 .scene-log .picked { align-self: flex-end; font-weight: 700; }
 .zh-line { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 5px; }

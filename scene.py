@@ -9,7 +9,8 @@ A scene is a round of its own: one deck holding one `scene` Card.
 Beats:
   narrate  {text}                     English; {汉字} marks a woven-in Chinese word, *word* is emphasis
   line     {who, text, as?, hidden?}  a cast member (or "you") speaks; hidden text shows after the next choice
-  choice   {prompt, options: [{text | label, then?}], hint?}   text = you say it, label = you do / decide it
+  choice   {prompt, options: [{text | label, answer?, then?}], hint?}   text = you say it, label = you do / decide it;
+           answer: true marks the right one when there is one, and the learner is told how they did
   build    {prompt, tiles, answer, then?, reactions?: {sentence: beats}, otherwise: beats, rescue: beats}
   picture  {show: [layer]}            picture layers are <g class="on-NAME"> groups in the SVG
 narrate and line also take `next`: a button label that pauses the story there.
@@ -50,6 +51,10 @@ _LAYER = re.compile(r'class="on-([a-z0-9-]+)"')
 
 def _bare(text: str) -> str:
     return "".join(_HANZI.findall(text))
+
+
+def _made_of(word: str, met: set[str]) -> bool:
+    return not word or any(word.startswith(m) and _made_of(word[len(m):], met) for m in met if m)
 
 
 def _tiling(text: str, tiles: list[str]) -> list[str] | None:
@@ -210,7 +215,11 @@ def validate(raw: dict, lang: str, annotate: Callable[[str, str], dict], glossar
                         err(w, "give either text (hanzi you say) or label (English)")
                     x = {"then": beats(f"{w}.then", o.get("then") or [], True)}
                     x |= {"text": s(o["text"]), "words": zh(f"{w}.text", o["text"])} if o.get("text") else {"label": s(o.get("label"))}
+                    if o.get("answer"):
+                        x["answer"] = True
                     c["options"].append(x)
+                if sum("answer" in o for o in c["options"]) > 1 or (len(opts) == 1 and "answer" in c["options"][0]):
+                    err(at, "mark exactly one of several options as the answer, or none")
                 if len(opts) > 1 and any(not o["then"] for o in c["options"]):
                     warnings.append(f"{at}: an option has no reaction; every choice should change something")
             elif kind == "build":
@@ -237,7 +246,21 @@ def validate(raw: dict, lang: str, annotate: Callable[[str, str], dict], glossar
     end = raw.get("end") or {}
     out["end"] = {"title": s(end.get("title")) or "The end", "text": s(end.get("text"))}
 
+    kinds = [b["beat"] for b in out["beats"]]
+    heard = asked = False  # is a hidden line followed by a question with a right answer?
+    for b in out["beats"]:
+        heard = heard or bool(b.get("hidden"))
+        if b["beat"] == "choice":
+            asked = asked or (heard and any("answer" in o for o in b["options"]))
+            heard = False
+    if not asked:
+        warnings.append("no listening moment: add a hidden line, then a choice with one option marked answer")
+    if "build" not in kinds:
+        warnings.append("no build beat: let the learner make one sentence themselves")
+
     pool = [_bare(k) for k in known]
+    # a phrase made only of met words is met: 不 + 要 = 不要
+    met = {_bare(k) for k in known} | {w["text"] for w in new} | set(names) | {"我", "你"}
     for w in new:
         if not seen[w["text"]]:
             err("new_words", "never appears in the story", w["text"])
@@ -245,9 +268,9 @@ def validate(raw: dict, lang: str, annotate: Callable[[str, str], dict], glossar
             warnings.append(f"new word {w['text']} appears only {seen[w['text']]}x; aim for 3 or more")
         w["words"] = zh("new_words", w["text"], False)
     out["new_words"] = new
-    stray = sorted(w for w in seen if w not in {x["text"] for x in new} and w not in names and not any(w in k for k in pool))
+    stray = sorted(w for w in seen if w not in {x["text"] for x in new} and w not in names and not any(w in k for k in pool) and not _made_of(w, met))
     if stray:
-        warnings.append("not met yet and not in new_words: " + "、".join(stray))
+        err("beats", "the learner hasn't met these: say it with known words, or make one of them a new word", "、".join(stray))
     if layers - used_layers:
         warnings.append("picture layers never shown: " + ", ".join(sorted(layers - used_layers)))
     return out, errors, warnings

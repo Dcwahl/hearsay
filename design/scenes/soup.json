@@ -26,7 +26,7 @@
     {"beat": "line", "who": "mei", "text": "姐姐卖汤。", "hidden": true},
     {"beat": "line", "who": "mei", "text": "我卖糖。", "hidden": true},
     {"beat": "choice", "prompt": "You want soup. Who has it?", "hint": "Soup stays high and flat. Candy climbs. Replay either line as often as you like.", "options": [
-      {"label": "The big sister, on the left", "then": [
+      {"label": "The big sister, on the left", "answer": true, "then": [
         {"beat": "narrate", "text": "You turn left, toward the {汤}. Behind you {小美} sighs, a {糖} seller who has lost another customer to dinner."}]},
       {"label": "The voice, right here", "then": [
         {"beat": "narrate", "text": "You hold out a hand. Something small lands in it, wrapped in paper. You eat it. It’s wonderful. It’s also {糖}, and you’re exactly as hungry as before."},

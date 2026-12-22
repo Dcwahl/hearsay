@@ -70,10 +70,11 @@ const Scene = {
       <span class="bubble-body"><span class="bubble-who">${esc(as || c.name)}</span>${hidden ? `<span class="muted-line" data-hid>Just listen first</span>` : zhLine(words)}</span></div>`);
     const go = () => Sound.play(text, c.voices, el);
     el.querySelector(".line-play").onclick = go;
-    this.heard.push([text, c.voices]);
+    this.heard.push([text, c.voices, el]);
     if (hidden) this.hidden.push(() => { el.querySelector("[data-hid]").outerHTML = zhLine(words); });
     await go();
   },
+  mark(ok, text) { this.add(`<span class="pill mark ${ok ? "ok" : "warn"}">${ok ? "✓ " : ""}${esc(text)}</span>`); },
   keys(fn) { // one key handler at a time
     document.removeEventListener("keydown", this._k || (() => {}));
     this._k = fn && (e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && fn(e.key)) e.preventDefault(); });
@@ -104,19 +105,25 @@ const Scene = {
     const o = b.options[k];
     if (o.text) await this.speak("you", o.text, o.words);
     else this.add(`<p class="muted-line picked">→ ${esc(o.label)}</p>`);
+    const right = b.options.find(x => x.answer);
+    if (right === o) this.mark(true, b.options.some(x => x.text) ? "That’s it" : "You heard it right");
     await this.play(o.then, me);
+    // the consequence lands first, then the plain answer
+    if (right && right !== o && me === this.run) this.mark(false, `It was: ${right.text || right.label}`);
   },
   async build(b, me) {
+    let solo = true;
     for (let miss = 0; me === this.run;) {
       const said = await this.tiles(b);
       if (me !== this.run) return;
       if (said === b.answer) break;
       if (b.reactions[said]) { await this.speak("you", said + "。", b.said[said]); await this.play(b.reactions[said], me); }
       else await this.play(b.otherwise, me);
-      if (++miss === 3) { await this.play(b.rescue, me); break; }
+      if (++miss === 3) { solo = false; await this.play(b.rescue, me); break; }
     }
     if (me !== this.run) return;
     await this.speak("you", b.answer + "。", b.said[b.answer]);
+    if (me === this.run) this.mark(true, solo ? "That’s it" : "There it is");
     await this.play(b.then, me);
   },
   tiles(b) {
@@ -152,9 +159,18 @@ const Scene = {
     $("replay").onclick = async e => {
       const b = e.currentTarget;
       if (on) { on = false; Sound.stop(); return; }
-      on = true; b.textContent = "Stop";
-      for (const [t, v] of this.heard) { if (!on || me !== this.run) break; await Sound.play(t, v); if (on) await wait(300); }
-      on = false; b.textContent = "▶ Hear the conversation";
+      const log = $("log");
+      on = true; b.textContent = "■ Stop"; log.classList.add("replaying");
+      for (const [t, v, el] of this.heard) { // follow along: scroll to each line and light it up
+        if (!on || me !== this.run) break;
+        log.scrollTo({ top: el.offsetTop - log.offsetTop - (log.clientHeight - el.offsetHeight) / 2, behavior: calm ? "auto" : "smooth" });
+        await wait(250);
+        if (!on || me !== this.run) break;
+        await Sound.play(t, v, el);
+        if (on) await wait(300);
+      }
+      if (me !== this.run) return;
+      on = false; b.textContent = "▶ Hear the conversation"; log.classList.remove("replaying"); this.down();
     };
     $("again").onclick = () => this.start(sc);
     if (nx) $("nx").onclick = () => location.hash = nx.id;

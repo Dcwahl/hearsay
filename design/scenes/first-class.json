@@ -35,8 +35,8 @@
     {"beat": "narrate", "text": "A hand goes up in the second row. You’ll need one new word: {是} means “am”, “is” or “are”.", "next": "Take the question"},
     {"beat": "line", "who": "man", "text": "你是老师吗？", "hidden": true},
     {"beat": "choice", "prompt": "What does he want to know?", "options": [
-      {"label": "Whether you’re the teacher", "then": [{"beat": "narrate", "text": "He does. So does everyone else, judging by the leaning."}]},
-      {"label": "Whether you’re well", "then": [{"beat": "narrate", "text": "That would have been kind. This is worse: he’s asking if you’re the {老师}."}]}]},
+      {"label": "Whether you’re well", "then": [{"beat": "narrate", "text": "That would have been kind. This is worse: he’s asking if you’re the {老师}."}]},
+      {"label": "Whether you’re the teacher", "answer": true, "then": [{"beat": "narrate", "text": "He does. So does everyone else, judging by the leaning."}]}]},
     {"beat": "narrate", "text": "Time to clear this up. {不} means “not”, and it goes right in front of {是}."},
     {"beat": "build", "prompt": "Tell them you’re not the teacher.", "tiles": ["老师", "我", "鸡蛋", "是", "姐姐", "不"], "answer": "我不是老师",
       "reactions": {
