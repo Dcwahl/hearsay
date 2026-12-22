@@ -1,15 +1,18 @@
 # Hearsay
 
-**A Mandarin and Brazilian Portuguese tutor that runs on your laptop, taught by the AI coding assistant you
-already have.** It remembers which words you've met, plans each round around them, and answers your questions
-while you practice. You stay in the browser the whole time.
+**Turn the AI subscription you already pay for into a language tutor.** Your assistant does the teaching.
+Hearsay runs on your laptop and gives it what a chat window can't: a page to teach on, voices, an ear for
+your pronunciation, and a memory of every word you've met.
+
+The goal is a tutor for any language. It speaks two so far, **Mandarin** and **Brazilian Portuguese**,
+because those are the ones its author wanted to learn. [More on that below](#other-languages).
 
 ![The end of a story called Row 14: a grandmother with a bag, a flight attendant and rows of children in yellow hats on a plane, next to a short Mandarin conversation](docs/story.png)
 
 ## What you can do
 
-- **Play a story.** Short illustrated scenes, told in English with the Mandarin woven in and built from words
-  you've already met. What you hear decides what you do next, and a wrong answer is a joke or a consequence,
+- **Play a story.** Short illustrated scenes, told in English with the new language woven in and built from
+  words you've already met. What you hear decides what you do next, and a wrong answer is a joke or a consequence,
   not a buzzer. Headphones only, no mic. Three come with the app, and the tutor can write new ones.
 - **Practice a round.** Four to eight short Cards: hear new phrases, pick what you heard, build sentences,
   say them out loud, recall them from memory.
@@ -21,6 +24,17 @@ while you practice. You stay in the browser the whole time.
   that were off, usually in under 200 ms on Apple Silicon.
 
 Stories are Mandarin only for now; everything else works in both languages.
+
+## Other languages
+
+The plan: pick a language, let Hearsay download the voices and speech models it needs, do a short
+onboarding, and start. **That isn't built yet.** Today, adding a language means writing code.
+
+Much of the app doesn't care which language you're learning: the Cards, the story player, spaced review, the
+desk and the way your assistant drives it all. What each language still needs is its own voices, a starter
+word list, reading aids where the script calls for them (pinyin, for example), and pronunciation scoring that
+has been checked against native speech. That last one is the most work, and Mandarin and Portuguese are the
+test cases for getting it right.
 
 ## Set it up
 

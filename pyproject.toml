@@ -1,7 +1,7 @@
 [project]
 name = "hearsay-tutor"
 version = "0.1.0"
-description = "An AI language tutor for Mandarin and Brazilian Portuguese that runs on your laptop"
+description = "Turn your AI subscription into a language tutor that runs on your laptop"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

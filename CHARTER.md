@@ -9,6 +9,12 @@
 - **Why not raw ChatGPT / Claude Voice Mode?** Standard voice mode runs speech-to-text first, which autocorrects bad pronunciation into clean text (telling you *"Great job!"* even when your Mandarin tones were wrong), forgets what vocabulary you know, and traps learning inside a scrolling wall of chat text.
 - **Our edge:** Combine your existing flat-rate coding agent (Claude Code, Gemini CLI, Codex, etc. over MCP) with a fast, deterministic local acoustic engine (phoneme + tone grading, local TTS) and a clean interactive browser Stage—at `$0` marginal API cost.
 
+### Where this is going: any language
+
+Hearsay is a **general framework**, not a Mandarin and Portuguese app. You plug in whatever LLM subscription you have, Hearsay downloads the right voice and speech models for the language you pick, a short onboarding runs, and your LLM teaches from there. Mandarin and Brazilian Portuguese are the case studies, chosen because we want to learn them.
+
+We're not there yet, and we aren't building the language picker now. Until then, when adding a feature, keep language-specific rules out of shared code where that's cheap.
+
 ## 2. Audience
 
 - **AI-native, laptop-using self-learners** who already pay for an LLM subscription, don't mind running a local command, and want to *speak and understand* a real language rather than farm streak flames.
