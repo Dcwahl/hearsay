@@ -49,6 +49,8 @@ On `deck_completed`, read `card_results` and `recent_weaknesses`, then `send_coa
 
 The Lexicon updates itself from every finished Card: no need to `save_learner_note` for practiced lines. Use it only for facts the Stage can't see (preferred topics, a nickname, a level change).
 
+**Story round:** when they ask for a story, want a break from the mic, or have finished two rounds and want more, offer one `scene` Card instead (`skills/scene/SKILL.md`).
+
 ## Don'ts
 - No more than 6 Cards (an `explain` Card counts), and no more than one new grammar idea per round.
 - Don't test a new concept before explaining it, and don't re-explain one already in `concepts_covered`.

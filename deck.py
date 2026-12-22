@@ -13,13 +13,16 @@ import re
 import unicodedata
 from typing import Callable
 
+import scene
+
 CARD_TYPES = ("teach", "listen_pick", "chunk_build", "shadow", "speak_from_cue", "minimal_pair", "custom_widget",
-              "input_choice", "explain")
+              "input_choice", "explain", "scene")
 LANGS = ("cmn", "pt-br")
 MAX_CARDS = 20
 MAX_TEXT = 200  # chars per target-language string
 MAX_WIDGET_BYTES = 200_000
 DEFAULT_QUICK_REPLIES = ["Good pace — continue", "More speaking", "Drill what I missed", "Make it harder"]
+SCENE_QUICK_REPLIES = ["Another story", "Practice those words", "Something harder"]
 DEFAULT_PASS = {"shadow": 78, "speak_from_cue": 75}
 EXPLAIN_MAX_BODY = 1600  # chars over all sections: a mini-lesson, not a textbook chapter
 EXPLAIN_MAX_EXAMPLES = 6
@@ -60,9 +63,11 @@ def other_voice(v: str) -> str:
     return "male" if v == "female" else "female"
 
 
-def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, list[str]]:
+def validate(deck: dict, annotate: Callable[[str, str], dict],
+             check_scene: Callable[[dict, str], tuple[dict, list[dict], list[str]]] | None = None) -> tuple[dict, list[str]]:
     """Return (clean annotated deck, warnings). `annotate(lang, text)` must raise on text the
-    acoustic model cannot score (OOV, no words) and return {"ipa", "units"?}."""
+    acoustic model cannot score (OOV, no words) and return {"ipa", "units"?}. `check_scene(card, lang)`
+    is scene.validate bound to the learner's vocabulary."""
     errors: list[dict] = []
     warnings: list[str] = []
 
@@ -86,7 +91,7 @@ def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, li
     title = _s(deck.get("title")) or "Coach deck"
     qr = deck.get("quick_replies")
     if qr is None:
-        qr = DEFAULT_QUICK_REPLIES
+        qr = SCENE_QUICK_REPLIES if any(isinstance(c, dict) and c.get("type") == "scene" for c in cards) else DEFAULT_QUICK_REPLIES
     if not isinstance(qr, list) or not all(isinstance(q, str) and q.strip() for q in qr):
         err(None, None, "quick_replies", "quick_replies must be a list of short strings")
         qr = DEFAULT_QUICK_REPLIES
@@ -297,6 +302,23 @@ def validate(deck: dict, annotate: Callable[[str, str], dict]) -> tuple[dict, li
 
         elif ctype == "explain":
             _explain(c, raw, lang, i, ctype, err, tl)
+
+        elif ctype == "scene":
+            if len(cards) != 1:
+                err(i, ctype, "cards", "a scene is a round of its own: push it as the only card")
+            if lang != "cmn":
+                err(i, ctype, "lang", "scenes are cmn only for now", lang)
+            elif check_scene is None:
+                err(i, ctype, "type", "scenes can't be checked here")
+            else:
+                try:
+                    sc, problems, notes = check_scene(raw, lang)
+                except Exception as e:  # noqa: BLE001 - a wrongly shaped scene (list for object etc.)
+                    sc, problems, notes = {}, [{"field": "scene", "error": f"malformed scene: {type(e).__name__}: {e}"}], []
+                for p in problems:
+                    err(i, ctype, p["field"], p["error"], p.get("text"))
+                warnings += [f"card {i}: {w}" for w in notes]
+                c = {**sc, "id": c["id"]}
 
         if len(errors) == n0:
             c["type"] = ctype
@@ -600,7 +622,8 @@ def _chunk_units(lang, chunks, distractors, ann, annotate):
 
 
 def tts_texts(deck: dict) -> list[tuple[str, str, bool]]:
-    """(text, voice_role, slow) for every line the browser will play, in card order."""
+    """(text, voice_role, slow) for every line the browser will play, in card order. voice_role is
+    "main", "partner" or, in a scene, a cast voice."""
     out = []
     for c in deck["cards"]:
         t = c["type"]
@@ -627,6 +650,8 @@ def tts_texts(deck: dict) -> list[tuple[str, str, bool]]:
             out += [(x["speak_text"], "main", False) for x in c.get("choices") or [] if x.get("speak_text")]
         elif t == "explain":
             out += [(x["text"], "main", False) for x in c.get("examples") or []]
+        elif t == "scene":
+            out += [(text, voice, False) for text, voice in scene.clips(c)]
     seen, uniq = set(), []
     for x in out:
         if x not in seen:
@@ -688,16 +713,17 @@ def card_text(c: dict) -> str:
             "minimal_pair": lambda: f"{c['word_a']} / {c['word_b']}",
             "custom_widget": lambda: c.get("title") or "custom widget",
             "input_choice": lambda: c.get("prompt") or "input",
-            "explain": lambda: c.get("title") or "explain"}[t]()
+            "explain": lambda: c.get("title") or "explain",
+            "scene": lambda: c["title"]}[t]()
 
 
 _KEEP = ("correct", "chosen_index", "replays", "correct_first_try", "wrong_checks", "n_takes", "first_score", "best_score",
          "pass_score", "peeked", "hint_used", "flagged", "tone_misses", "tone_shaky", "focus", "passes", "attempts", "reps",
          "verdicts", "test_takes", "summary", "skipped", "input_value", "selected_id", "selected_text", "concept_id",
-         "examples_played")
+         "examples_played", "story")
 _LIVE_KEEP = ("correct", "chosen_index", "wrong_checks", "solved", "n_takes", "best_score", "pass_score", "peeked",
               "hint_used", "focus", "passes", "attempts", "reps", "last_take", "summary", "input_value", "selected_id",
-              "selected_text", "examples_played")
+              "selected_text", "examples_played", "story")
 
 
 def compact_results(deck: dict, progress: dict) -> list[dict]:

@@ -7,7 +7,7 @@
 <!-- Generated data: run `.venv/bin/python scripts/build_scenes.py` after editing a scene. Opens straight from disk. -->
 <script src="bundle.js"></script>
 <script>document.write("<style>" + window.APP_CSS + "</style>")</script>
-<link rel="stylesheet" href="scene.css">
+<link rel="stylesheet" href="../../web/scene.css">
 <style>#picker a { text-decoration: none; }</style>
 </head>
 <body class="view-stage">
@@ -16,7 +16,22 @@
   <span style="margin-left:auto;display:flex;gap:8px" id="picker"></span>
   <button class="btn btn-sm" id="themeBtn" type="button" aria-label="Light or dark">☾</button>
 </div></header>
-<main class="stage wide"><section class="card scene-card" id="card"></section></main>
-<script src="player.js"></script>
+<main class="stage"><section class="card scene-card" id="card"></section></main>
+<script src="../../web/scene.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+$("themeBtn").onclick = () => { const d = document.documentElement.dataset; d.theme = d.theme === "dark" ? "light" : "dark"; $("themeBtn").textContent = d.theme === "dark" ? "☀" : "☾"; };
+for (const s of SCENES) { const a = document.createElement("a"); a.className = "btn btn-sm"; a.href = "#" + s.id; a.textContent = s.title; $("picker").append(a); }
+const open_ = () => {
+  const i = Math.max(0, SCENES.findIndex(s => "#" + s.id === location.hash)), sc = SCENES[i], nx = SCENES[i + 1];
+  [...$("picker").children].forEach((a, k) => a.classList.toggle("btn-cobalt", k === i));
+  $("stageTitle").textContent = sc.title;
+  ScenePlayer.start($("card"), sc, { url: async (text, voice) => SCENE_CLIPS[`${voice}|${text}`],
+    end: nx && { label: nx.title + " →", go: () => { location.hash = nx.id; } } });
+};
+addEventListener("keydown", e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && ScenePlayer.key(e.key)) e.preventDefault(); });
+addEventListener("hashchange", open_);
+open_();
+</script>
 </body>
 </html>

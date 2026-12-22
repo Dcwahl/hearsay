@@ -15,8 +15,7 @@ Beats:
   picture  {show: [layer]}            picture layers are <g class="on-NAME"> groups in the SVG
 narrate and line also take `next`: a button label that pauses the story there.
 
-`readings` overrides the automatic pinyin of a word, e.g. {"姐姐": "jiějie"}: the annotator misses many
-neutral second syllables.
+`readings` overrides the automatic pinyin of a word.
 
 Branches (then / reactions / otherwise / rescue) hold narrate, line and picture beats only, then
 the story rejoins: consequences, not a tree. `validate()` reports every problem at once, like
@@ -25,8 +24,10 @@ deck.validate, and attaches readings and glosses to every Chinese word.
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
+from pathlib import Path
 from typing import Callable
 
 BEATS = ("narrate", "line", "choice", "build", "picture")
@@ -37,11 +38,9 @@ MAX_LINE = 24  # hanzi per spoken line
 MAX_NEW_WORDS = 3
 YOU = "you"
 
-# cast voice -> TTS voice ("female" / "male" are the app's default pair)
-VOICES = {
-    "cmn": {"female": "female", "male": "male", "female2": "zh-CN-XiaoyiNeural", "male2": "zh-CN-YunjianNeural",
-            "male3": "zh-CN-YunyangNeural", "child": "zh-CN-YunxiaNeural"},
-}
+# cast voices (engine/tts.py maps them to TTS voices); female / male are the app's default pair
+VOICES = {"cmn": ("female", "male", "female2", "male2", "male3", "child")}
+WORD_VOICE = "main"  # a tapped word or tile: the learner's own voice setting
 
 _HANZI = re.compile(r"[㐀-鿿豈-﫿]")
 _LATIN_OR_DIGIT = re.compile(r"[A-Za-z0-9０-９]")
@@ -113,6 +112,9 @@ def validate(raw: dict, lang: str, annotate: Callable[[str, str], dict], glossar
 
     cast = {}
     for cid, c in (raw.get("cast") or {}).items():
+        if not isinstance(c, dict):
+            err(f"cast.{cid}", "must be {name, voice}")
+            continue
         voices = c.get("voice")
         voices = voices if isinstance(voices, list) else [voices]
         for v in voices:
@@ -276,38 +278,47 @@ def validate(raw: dict, lang: str, annotate: Callable[[str, str], dict], glossar
     return out, errors, warnings
 
 
-def clips(sc: dict) -> set[tuple[str, str]]:
-    """(text, cast voice) for everything the scene can play, plus each word on its own."""
-    out: set[tuple[str, str]] = set()
+def load(path: Path) -> dict:
+    """A scene file; `"svg": "@picture.svg"` pulls in the picture next to it."""
+    raw = json.loads(Path(path).read_text())
+    pic = raw.get("picture")
+    if isinstance(pic, dict) and str(pic.get("svg", "")).startswith("@"):
+        pic["svg"] = (Path(path).parent / pic["svg"][1:]).read_text().strip()
+    return raw
+
+
+def clips(sc: dict) -> list[tuple[str, str]]:
+    """(text, voice) for everything the scene can play, in story order: the spoken lines first, then
+    each word on its own (WORD_VOICE)."""
+    lines: list[tuple[str, str]] = []
+    words: list[tuple[str, str]] = []
     you = sc["cast"][YOU]["voices"][0]
 
-    def words(ws):
-        out.update((w["text"], "female") for w in ws if "reading" in w)
+    def tap(ws):
+        words.extend((w["text"], WORD_VOICE) for w in ws if "reading" in w)
 
     def walk(bs):
         for b in bs:
             if b["beat"] == "narrate":
-                words([p for p in b["parts"] if isinstance(p, dict)])
+                tap([p for p in b["parts"] if isinstance(p, dict)])
             elif b["beat"] == "line":
-                out.update((b["text"], v) for v in sc["cast"][b["who"]]["voices"])
-                words(b["words"])
+                lines.extend((b["text"], v) for v in sc["cast"][b["who"]]["voices"])
+                tap(b["words"])
             elif b["beat"] == "choice":
                 for o in b["options"]:
                     if "text" in o:
-                        out.add((o["text"], you))
-                        words(o["words"])
+                        lines.append((o["text"], you))
+                        tap(o["words"])
                     walk(o["then"])
             elif b["beat"] == "build":
-                out.update((t + "。", you) for t in b["said"])
-                for t in b["tiles"]:
-                    out.add((t["text"], "female"))
+                lines.extend((t["text"], WORD_VOICE) for t in b["tiles"])
+                lines.extend((t + "。", you) for t in b["said"])
                 for ws in b["said"].values():
-                    words(ws)
+                    tap(ws)
                 for k in ("then", "otherwise", "rescue"):
                     walk(b[k])
                 for r in b["reactions"].values():
                     walk(r)
     walk(sc["beats"])
-    for w in sc["new_words"]:
-        out.add((w["text"], "female"))
-    return out
+    words.extend((w["text"], WORD_VOICE) for w in sc["new_words"])
+    return list(dict.fromkeys(lines + words))

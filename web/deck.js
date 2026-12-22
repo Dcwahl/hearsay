@@ -1,11 +1,11 @@
 "use strict";
-// Deck runner: one Card at a time on the Stage, header progress dots, the 9 Card primitives and
+// Deck runner: one Card at a time on the Stage, header progress dots, the 10 Card primitives and
 // the round summary. Every card type implements mount(cs, card), nextState(cs) -> "locked" |
 // "soft" | "go", finalize(cs) -> {status, outcome} | null, and optionally onKey(cs, e),
 // onTake(cs, blob), canRecord(cs), nextLabel(cs), unmount(cs).
 const CARD_KICKER = { teach: "New chunk", listen_pick: "Which did you hear?", chunk_build: "Build the phrase",
   shadow: "Say it out loud", speak_from_cue: "Say it from memory", minimal_pair: "Minimal pair", custom_widget: "Experiment",
-  input_choice: "Your answer", explain: "Quick guide" };
+  input_choice: "Your answer", explain: "Quick guide", scene: "Story" };
 // Visual posture per Card: study (receptive, Next ready) vs. turn-pick / turn-speak (action required).
 const CARD_POSTURE = {
   teach: { cls: "study", pill: `<span class="pill study">Study</span>` },
@@ -334,6 +334,30 @@ function speakResult(cs, r) {
 const speakKeys = (extra = "") => `${K("R")} listen · ${K("Space")} hold to speak · ${K("D")} model → you${extra} · ${K("Enter")} next · ${K("/")} ask your Tutor`;
 
 const CARDS = {
+  // -------------------------------------------------------------- scene (a story; web/scene.js plays it)
+  scene: {
+    mount(cs, c) {
+      const prev = Deck.result(cs.i), o = (prev && prev.outcome) || {}, lang = Deck.lang();
+      const report = st => { const { trail, ...story } = st; cs.outcome = { story, trail }; };
+      cs.outcome = o;
+      $("card").className = "card card-scene scene-card";
+      ScenePlayer.start($("card"), c, {
+        url: async (text, voice) => { const r = await ensureRef(text, { lang, voice: voice === "main" ? S.voice : voice }); return r && r.audio_url; },
+        rate: () => speedPlan().rate,
+        trail: o.trail, finished: cs.review && !!(o.story && o.story.done),
+        onPlay: text => trace("play_start", { label: text.slice(0, 60) }),
+        onStep: st => { if (cs.done || cs.review) return; report(st); Deck.attempt(cs.outcome, cs); },
+        onDone: st => { if (cs.done || cs.review) return; report(st); cs.done = true; Deck.complete("passed", cs.outcome, cs); },
+        end: { label: "Finish round →", go: () => Deck.next() },
+        skip: () => Deck.skip(),
+      });
+      setKeys(`${K("1")}–${K("9")} choose · ${K("Enter")} go on · ${K("S")} speed · ${K("/")} ask your Tutor about anything here`);
+    },
+    unmount() { ScenePlayer.stop(); },
+    nextState: cs => (cs.done ? "go" : "locked"),
+    finalize(cs) { return cs.done ? null : { status: "skipped", outcome: cs.outcome }; },
+    onKey: (cs, e) => ScenePlayer.key(e.key),
+  },
   // -------------------------------------------------------------- teach
   teach: {
     mount(cs, c) {
@@ -1072,6 +1096,7 @@ const Summary = {
     const d = Deck.deck, res = Deck.prog().results;
     const rows = d.cards.map((c, i) => ({ c, r: res[String(i)], o: (res[String(i)] || {}).outcome || {} }));
     const of = (...t) => rows.filter(x => t.includes(x.c.type));
+    const story = of("scene").map(x => x.o.story || {}), asked = story.flatMap(s => (s.picks || []).filter(p => "right" in p)), built = story.flatMap(s => s.builds || []);
     const lp = of("listen_pick").filter(x => x.r && x.o.chosen_index !== undefined && x.o.chosen_index !== null);
     const cb = of("chunk_build").filter(x => x.o.solved);
     const sp = of("shadow", "speak_from_cue").filter(x => x.o.n_takes);
@@ -1080,10 +1105,10 @@ const Summary = {
       .map(s => s.split(/[:\s]/)[0]).filter(Boolean)))];
     const practiced = [...new Set(rows.flatMap(({ c }) => c.type === "teach" ? c.items.map(it => it.text) :
       c.type === "shadow" ? [c.text] : c.type === "speak_from_cue" ? [c.target_text] : c.type === "chunk_build" ? [c.sentence] :
-      c.type === "listen_pick" ? [c.audio_text] : c.type === "minimal_pair" ? [c.word_a, c.word_b] : []))];
+      c.type === "listen_pick" ? [c.audio_text] : c.type === "minimal_pair" ? [c.word_a, c.word_b] : c.type === "scene" ? c.new_words.map(w => w.text) : []))];
     return {
-      listen: lp.length ? [lp.filter(x => x.o.correct).length, lp.length] : null,
-      build: cb.length ? [cb.filter(x => x.o.correct_first_try).length, cb.length] : null,
+      listen: lp.length + asked.length ? [lp.filter(x => x.o.correct).length + asked.filter(p => p.right).length, lp.length + asked.length] : null,
+      build: cb.length + built.length ? [cb.filter(x => x.o.correct_first_try).length + built.filter(b => b.tries === 1).length, cb.length + built.length] : null,
       speak: sp.length ? [sp.filter(x => x.o.passed_take && !x.o.peeked).length, sp.length] : null,
       pairs: mp.length ? [mp.filter(x => x.o.passes >= x.o.reps).length, mp.length] : null,
       peeks: rows.filter(x => x.o.peeked).length, skipped: rows.filter(x => x.r && x.r.status === "skipped").length,
@@ -1099,7 +1124,7 @@ const Summary = {
     const qr = d.quick_replies && d.quick_replies.length ? d.quick_replies : ["Good pace — continue", "More speaking", "Drill what I missed"];
     const chips = list => `<div class="chip-row">${list.map(t => `<span class="lex-chip ${phraseCls(t)}" lang="${langAttr(lang)}">${esc(t)}</span>`).join("")}</div>`;
     $("card").className = "card card-summary";
-    $("card").innerHTML = `${devTag("summary")}<div class="card-head"><span class="kicker">Round complete</span><span class="pill ok"><span class="dot"></span>${d.cards.length} cards</span></div>
+    $("card").innerHTML = `${devTag("summary")}<div class="card-head"><span class="kicker">Round complete</span><span class="pill ok"><span class="dot"></span>${d.cards.length} card${d.cards.length === 1 ? "" : "s"}</span></div>
       <div class="sum-title">${esc(d.title)}</div>
       ${boxes.length ? `<div class="stat-row" style="grid-template-columns:repeat(${boxes.length},1fr)">${boxes.join("")}</div>` : `<p class="muted-line">No answers recorded this round.</p>`}
       ${st.polish.length ? `<div class="sum-sec"><span class="sec-lbl">To polish next</span>${chips(st.polish.slice(0, 8))}</div>` : ""}

@@ -18,10 +18,15 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 from typing import Any
 
 import httpx
 from mcp.server.mcpserver import MCPServer  # mcp >= 2 (FastMCP was renamed)
+
+import scene
+
+ROOT = Path(__file__).resolve().parent
 
 BASE = os.environ.get("PL_URL", "http://127.0.0.1:8787")
 TEST = os.environ.get("PL_TEST", "") in ("1", "true")
@@ -117,11 +122,22 @@ def push_deck_and_wait(lang: str, title: str, cards: list[dict[str, Any]], coach
       re-explain a covered concept unasked. concept_id defaults to a slug of the title; reuse the
       same id for the same concept.
 
+    - {"type":"scene","file":"design/scenes/soup.json"}  an illustrated story they play by listening and
+      choosing replies (cmn only, no mic). Always the only card in its round. `file` is a scene JSON
+      written per skills/scene/SKILL.md (path relative to the repo); the fields may also be given
+      inline. A story using words this learner hasn't met is rejected with the list. card_results[0].story
+      reports picks (right?) and builds (tries); new words go into the Lexicon by themselves.
+
     The learner lands on Home Base (their desk) between rounds. A round you push while they're on
     the desk waits there ("Ready") until they sit down; if they asked for it (Sit down, a Trail stop,
     the ask bar) it opens at once. learner_message "Back to desk (taking a breather)" means they
     left the summary for the desk: push the next round anyway (it waits for them), keep it short.
     """
+    try:
+        cards = [{**scene.load(ROOT / c["file"]), "type": "scene"}
+                 if isinstance(c, dict) and c.get("type") == "scene" and c.get("file") else c for c in cards]
+    except (OSError, ValueError) as e:
+        return {"error": f"can't read the scene file: {e}"}
     pushed = _call("POST", "/api/deck/push", json={
         "lang": lang, "title": title, "cards": cards, "coach_intro": coach_intro, "style_tag": style_tag,
         "quick_replies": quick_replies})

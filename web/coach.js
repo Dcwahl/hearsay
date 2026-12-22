@@ -23,7 +23,7 @@ const Coach = {
     // the note above the bar: a notice, the Tutor thinking, or its latest message
     let note = "", who = "Tutor";
     if (this.notice) { note = esc(this.notice); who = "Note"; }
-    else if (st.thinking) note = `<span class="thinking"><span class="spin"></span>Your Tutor is building the next round…</span>`;
+    else if (st.thinking) note = `<span class="thinking"><span class="spin"></span>${Deck.view === "card" ? "Your Tutor is thinking…" : "Your Tutor is building the next round…"}</span>`;
     else if (lc && lc.id !== this.dismissed && last === lc) note = esc(lc.text);
     $("tNote").classList.toggle("hidden", !note);
     $("tNoteText").innerHTML = note ? `<span class="t-who">${who}</span>${note}` : "";

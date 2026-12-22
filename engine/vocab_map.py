@@ -237,6 +237,18 @@ Y_FINALS = {"i": "i", "a": "ia", "e": "ie", "ao": "iao", "ou": "iou", "an": "ian
 W_MAP = {"u": "u", "o": "uo", "a": "ua", "ai": "uai", "ei": "uei", "an": "uan", "en": "uen", "ang": "uang", "eng": "ueng"}
 
 NEUTRALIZABLE = set("个们子么吧的了着过呢吗啊得地头")
+# Words whose later syllable is unstressed in everyday Mandarin (the xie in 谢谢, the you in 朋友). pypinyin gives nearly
+# all of them a full tone. "·" goes before each neutral syllable. Words where the full tone is just as
+# common (知道, 天气, 太阳) are left out.
+_NEUTRAL = """谢·谢 姐·姐 妈·妈 爸·爸 哥·哥 弟·弟 妹·妹 爷·爷 奶·奶 叔·叔 宝·宝 太·太 娃·娃 星·星 猩·猩
+朋·友 认·识 客·气 学·生 先·生 名·字 时·候 喜·欢 漂·亮 东·西 衣·服 明·白 关·系 休·息 消·息 眼·睛 耳·朵 头·发
+豆·腐 月·亮 早·上 晚·上 告·诉 多·少 舒·服 麻·烦 聪·明 厉·害 热·闹 故·事 事·情 地·方 窗·户 丈·夫 便·宜 意·思
+葡·萄 石·榴 黄·瓜 点·心 味·道 生·意 行·李 护·士 师·傅 打·听 打·扮 咳·嗽 商·量 清·楚 凉·快 暖·和 脑·袋 胳·膊
+嘴·巴 尾·巴 骆·驼 狐·狸 力·气 脾·气 运·气 福·气 收·拾 答·应 招·呼 老·婆 东·边 西·边 南·边 北·边 左·边 右·边
+对·不起"""
+NEUTRAL_WORDS = {w.replace("·", ""): w.index("·") for w in _NEUTRAL.split()}
+# longer words that contain one of the above but keep the full tone
+NEUTRAL_NOT = ("东西方", "东西南北", "大学生", "中学生", "小学生", "意思意思", "名字典")
 NUMERALS = set("零〇一二两三四五六七八九十百千万亿第")
 _HANZI = re.compile(r"[㐀-鿿豈-﫿]")
 
@@ -310,6 +322,22 @@ def _tone_of(t3: str) -> tuple[str, int]:
     return t3, 5
 
 
+def _neutral_at(run: str) -> set[int]:
+    """Positions in a hanzi run that are neutral because of the word they're in."""
+    out, k = set(), 0
+    while k < len(run):
+        skip = next((w for w in NEUTRAL_NOT if run.startswith(w, k)), None)
+        w = skip or next((run[k:k + n] for n in (3, 2) if run[k:k + n] in NEUTRAL_WORDS), None)
+        if w and not skip:
+            out.add(k + NEUTRAL_WORDS[w])
+        k += len(w) if w else 1
+    return out
+
+
+def _unmarked(py: str) -> str:
+    return unicodedata.normalize("NFC", "".join(c for c in nfd(py) if c not in "\u0300\u0301\u0304\u030c"))
+
+
 def mandarin_units(text: str) -> tuple[list[Unit], list[str]]:
     """Hanzi -> syllable units with citation tone, surface (post-sandhi) tone and the
     set of acceptable surface tones. Punctuation splits sandhi domains (phrases)."""
@@ -328,8 +356,11 @@ def mandarin_units(text: str) -> tuple[list[Unit], list[str]]:
         marks = lazy_pinyin(run, style=Style.TONE)
         if len(t3) != len(run):  # pypinyin should be 1:1 on pure hanzi runs
             raise ValueError(f"pinyin length mismatch for {run!r}: {t3}")
-        for ch, py, mk in zip(run, t3, marks):
+        neutral = _neutral_at(run)
+        for k, (ch, py, mk) in enumerate(zip(run, t3, marks)):
             syl, tone = _tone_of(py)
+            if k in neutral:
+                tone, mk = 5, _unmarked(mk)
             units.append(Unit(i=len(units), text=ch, pinyin=mk, citation_tone=tone, tone=tone, tones_ok=[tone]))
             syls.append(syl)
             phrase_id.append(phrase)

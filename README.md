@@ -118,6 +118,7 @@ back in the terminal: pick "Yes, don't ask again" on the first prompt of each to
 .venv/bin/python scripts/verify_v2.py           # runs the v1 gates, then the v2 checks (--skip-v1: v2 only)
 .venv/bin/python scripts/verify_v3.py           # runs v1 + v2, then the v3 checks (--skip-v2: v3 only)
 .venv/bin/python scripts/verify_phase1.py       # Spine, input_choice, explain + Notes, Lexicon/Leitner, MCP tools, Stage UI, speed, skills, Home Base/Trail
+.venv/bin/python scripts/verify_scenes.py       # story Cards: neutral-tone pinyin, the finished stories, Tutor round trip, Lexicon
 ```
 
 `verify_phase1.py` (**64/64 pass**, ~11 s): all 111 Spine items validate with 0 OOV; `input_choice`

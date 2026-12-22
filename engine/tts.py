@@ -21,7 +21,10 @@ from . import pitch
 
 VOICES = {
     "pt-br": {"male": "pt-BR-AntonioNeural", "female": "pt-BR-FranciscaNeural"},
-    "cmn": {"male": "zh-CN-YunxiNeural", "female": "zh-CN-XiaoxiaoNeural"},
+    "cmn": {"male": "zh-CN-YunxiNeural", "female": "zh-CN-XiaoxiaoNeural",
+            # extra characters for scene Cards (names listed in scene.VOICES)
+            "female2": "zh-CN-XiaoyiNeural", "male2": "zh-CN-YunjianNeural", "male3": "zh-CN-YunyangNeural",
+            "child": "zh-CN-YunxiaNeural"},
 }
 SLOW_RATE = "-25%"
 CALIBRATION_TEXT = {

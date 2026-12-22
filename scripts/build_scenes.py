@@ -5,8 +5,8 @@
     .venv/bin/python scripts/build_scenes.py --check path/to/scene.json   # validate one draft
     .venv/bin/python scripts/build_scenes.py --only a.json b.json --out bundle.js   # bundle other scenes
 
-Vocabulary is checked against the real Lexicon (read-only); each scene may also use the new words
-of the scenes before it. Lines containing the learner's chosen name are only ever taken from the
+Vocabulary is checked against the real Lexicon (read-only), exactly as the app will when the scene is
+pushed. The finished scenes are a series: each may also use the new words of the ones before it. Lines containing the learner's chosen name are only ever taken from the
 local TTS cache, never sent to the TTS service.
 """
 
@@ -49,19 +49,11 @@ def learner() -> tuple[set[str], str]:
     return known, (name or ("",))[0] or ""
 
 
-def load(path: Path) -> dict:
-    raw = json.loads(path.read_text())
-    pic = raw.get("picture")
-    if isinstance(pic, dict) and str(pic.get("svg", "")).startswith("@"):
-        pic["svg"] = (path.parent / pic["svg"][1:]).read_text().strip()
-    return raw
-
-
 async def audio(cache: tts.TTSCache, want: set[tuple[str, str]], name: str) -> dict[str, Path]:
     gate, out, missing = asyncio.Semaphore(6), {}, []
 
     async def one(text, v):
-        real = scene.VOICES[LANG][v]
+        real = "female" if v == scene.WORD_VOICE else v
         if name and name in text:
             forms = (text, text.rstrip("。！？"), text.rstrip("。！？") + "。")
             hit = next((h for f in forms if (h := cache.cached(LANG, f, real))), None)
@@ -95,14 +87,12 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=DIR / "bundle.js")
     args = ap.parse_args()
     todo = args.only or ([Path(args.check)] if args.check else None)
-    if todo:  # drafts may also use the words the finished scenes taught
-        known |= {w["text"] for s in ORDER for w in load(DIR / f"{s}.json")["new_words"]}
     glossary = json.loads((ROOT / "spines" / "cmn_glossary.json").read_text())
     scenes, bad = [], 0
     for path in todo or [DIR / f"{s}.json" for s in ORDER]:
         sid = path.parent.name if path.name == "scene.json" else path.stem
         try:
-            raw = load(path)
+            raw = scene.load(path)
         except (OSError, ValueError) as e:
             print(f"{sid}: can't read it: {e}")
             return 1

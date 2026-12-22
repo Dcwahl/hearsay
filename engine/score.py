@@ -307,7 +307,7 @@ class Engine:
         """Full (GOP + tones) analysis of native TTS for `text`, cached. Used to check that a
         deck card's focus word is actually gradeable before it gates the learner."""
         info = await self.tts.get(lang, text, voice, False)
-        path = self.refdir / f"{info['key']}.eval.json"
+        path = self.refdir / f"{info['key']}.eval2.json"
         if path.exists():
             return json.loads(path.read_text())
         vb = await self.tts.voice_baseline(lang, voice)

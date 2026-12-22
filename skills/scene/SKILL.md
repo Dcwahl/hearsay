@@ -42,7 +42,7 @@ One JSON file. Keep the picture in its own file and point to it with `"svg": "@p
   "title": "...",
   "new_words": [{"text": "要", "gloss": "to want"}],                    // 1-2, at most 3
   "glosses": {"汤": "soup"},                                            // meanings the checker asks for
-  "readings": {"谢谢": "xièxie", "姐姐": "jiějie"},                      // words with an unstressed second syllable
+  "readings": {"行": "háng"},                                           // only if the automatic pinyin is wrong
   "names": {"台北": "Taipei"},                                          // people and places; not counted as new words
   "cast": {"sis": {"name": "姐姐", "voice": "female2"}},                // voices: female, male, female2, male2, male3, child; a list of voices is a crowd
   "picture": {"svg": "@picture.svg", "alt": "one sentence", "night": false, "start": ["layer"]},
@@ -82,11 +82,23 @@ One SVG, `viewBox="0 0 440 440"`, under 8 KB, plain shapes only (`g path circle 
 - Anything that appears, disappears or changes goes in its own `<g class="on-NAME">`. A picture beat lists every layer that should be visible from then on.
 - Change the picture two to five times, at the moments the story turns.
 
-## 6. Check it
-Run the checker, fix everything it reports, then read the story once as the learner, taking the wrong option each time. Ask: does each wrong turn earn its place? Does the picture ever show something before the learner has worked it out? Would a native speaker say every line?
+## 6. Check it, then play it
+Save drafts in `data/scenes/<name>/scene.json` with `picture.svg` beside it (that folder stays off git, so the learner's name is fine there).
+
+`.venv/bin/python scripts/build_scenes.py --check data/scenes/<name>/scene.json`
+
+Fix everything it reports, then read the story once as the learner, taking the wrong option each time. Ask: does each wrong turn earn its place? Does the picture ever show something before the learner has worked it out? Would a native speaker say every line?
+
+Then push it as the only card in its round:
+
+`push_deck_and_wait("cmn", "<title>", [{"type": "scene", "file": "data/scenes/<name>/scene.json"}], coach_intro="...")`
+
+Three stories are ready to play from `design/scenes/`, in this order because each uses the words before it: `soup.json` (要, 吗), `first-class.json` (不, 是), `row-14.json` (哪里, 我们). If a push is rejected for unmet words, play an earlier one first or teach those words.
+
+Afterwards, `card_results[0].story` has their `picks` (`right: false` is a mishearing worth a round) and `builds` (`tries`). The new words, and sentences they built first try, are already in the Lexicon. A story never counts against them.
 
 ## 7. When they ask you something mid-story
-Stay out of the story unless they write to you. When they do:
+Stay out of the story unless they write to you. Their message arrives with `card_results[0].story`: `recent` is what they've just read and heard (`hidden: true` means they can't see that text yet) and `now` is the open question. Answer with `send_coach_message`; the story waits.
 
 - **Not what the story is testing right now** (what 吗 does, why she laughed, how to say something else): just answer, in a sentence or two.
 - **The thing they're being asked to work out:** nudge first. Point at what to listen for: "Replay it and listen to the end of the word. Does it stay level or climb?" Don't name the answer, and don't reveal a line that's still hidden.

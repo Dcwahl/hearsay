@@ -34,6 +34,7 @@ from fastapi.staticfiles import StaticFiles
 
 import deck as decklib
 import lexicon as lexlib
+import scene as scenelib
 from engine import audio as A
 from engine import minimal_pair, pitch
 from engine.score import Engine
@@ -833,6 +834,21 @@ async def add_message(ns: str, role: str, text: str, **extra) -> dict:
     return m
 
 
+def scene_checker(eng: Engine, ns: str):
+    """scene.validate bound to this learner: words they've met, plus the bundled glossary (the Lexicon's
+    own glosses are whole phrases and study notes, which would split and label a story badly)."""
+    def check(raw: dict, lang: str):
+        lex = S.lexicon[ns]
+        glossary_for(ns, lang)  # loads the bundled file
+        gloss = dict(S.glossaries[lang])
+        name = (lex.profile(lang, compact=True).get("target_name") or "").strip()
+        if name:
+            gloss[name] = "your name"
+        known = {it["text"] for it in lex.items(lang)} | ({name} if name else set())
+        return scenelib.validate(raw, lang, lambda la, t: annotate(eng, la, t), gloss, known, lexlib.check_desk_svg)
+    return check
+
+
 async def prewarm(eng: Engine, d: dict):
     """Fetch + analyze reference audio for every line of a deck, yielding to live takes."""
     S.prewarming += 1
@@ -840,8 +856,17 @@ async def prewarm(eng: Engine, d: dict):
         lines = decklib.tts_texts(d)
         if S.ui_speed < 1:  # global 0.75x plays the natural slow take of every line: warm those first
             lines = [(t, r, True) for t, r, _ in lines] + [x for x in lines if not x[2]]
-        for text, role, slow in dict.fromkeys(lines):
-            voice = S.ui_voice if role == "main" else decklib.other_voice(S.ui_voice)
+        jobs = [(t, {"main": S.ui_voice, "partner": decklib.other_voice(S.ui_voice)}.get(r, r), slow)
+                for t, r, slow in dict.fromkeys(lines)]
+        if any(c["type"] == "scene" for c in d["cards"]):  # a story has ~50 lines: download ahead, a few at a time
+            gate = asyncio.Semaphore(4)
+
+            async def fetch(text, voice, slow):
+                async with gate:
+                    with contextlib.suppress(Exception):  # offline: each line is fetched again on demand
+                        await eng.tts.get(d["lang"], text, voice, slow)
+            await asyncio.gather(*(fetch(*j) for j in jobs))
+        for text, voice, slow in jobs:
             while S.inflight:
                 await asyncio.sleep(0.05)
             await _safe_ref(eng, d["lang"], text, voice, slow)
@@ -866,7 +891,8 @@ async def deck_push(request: Request, dry_run: bool = False, test: bool = False)
     eng = await engine()
     t0 = time.perf_counter()
     try:
-        clean, warnings = await asyncio.to_thread(decklib.validate, body, lambda lang, text: annotate(eng, lang, text))
+        clean, warnings = await asyncio.to_thread(decklib.validate, body, lambda lang, text: annotate(eng, lang, text),
+                                                  scene_checker(eng, ns))
     except decklib.DeckError as e:
         return JSONResponse(status_code=422, content={"detail": {
             "message": f"deck rejected: {len(e.errors)} problem(s); fix them all and push again",
@@ -1098,6 +1124,12 @@ async def wait_payload(ns: str, events: list[dict]) -> dict:
         if done else
         "The learner typed in the Coach Bar mid-deck. Answer with send_coach_message (keeps their deck), or push a "
         "new deck if they asked for a change. Say nothing in the terminal.")
+    if d and not done and any(c_["type"] == "scene" for c_ in d["cards"]):
+        out["instruction"] += (
+            " They're mid-story: card_results[0].story has the recent lines and `now`, what they're being asked. If they "
+            "ask about something else, just answer. If they ask for the thing they're working out, nudge first (what to "
+            "listen for) without naming the answer or quoting a line marked hidden; if they ask again or say to just "
+            "tell them, tell them and say how they could have heard it.")
     c.live = []
     return out
 
@@ -1343,6 +1375,8 @@ def card_lexicon_texts(c: dict) -> list[tuple[str, dict | None, str | None]]:
         return [(c["text"], c.get("ann"), card_gloss(c))]
     if t == "speak_from_cue":
         return [(c["target_text"], c.get("ann"), card_gloss(c))]
+    if t == "scene":
+        return [(w["text"], None, w["gloss"]) for w in c["new_words"]]
     return []
 
 
@@ -1403,6 +1437,16 @@ async def lexicon_complete(ns: str, d: dict, i: int, status: str, outcome: dict)
     try:
         lex, lang, spine = S.lexicon[lns], d["lang"], spine_for(d["lang"])
         kind = {"listen_pick": "listen", "chunk_build": "build"}.get(c["type"], "spoken")
+        if c["type"] == "scene":  # a story only ever adds: its new words, and sentences built first try
+            for w in c["new_words"]:
+                lex.expose(lang, w["text"], w["words"][0]["reading"], w["gloss"])
+            built = {b["answer"]: b for b in c["beats"] if b["beat"] == "build"}
+            for b in (outcome.get("story") or {}).get("builds") or []:
+                if b.get("tries") == 1 and b.get("answer") in built:
+                    lex.capture(lang, b["answer"], "pass", kind="build", gloss=built[b["answer"]]["prompt"], spine=spine,
+                                ann=annotate(S.engine, lang, b["answer"]), card_type="scene")
+            await lexicon_changed(lns, lang)
+            return
         for text, ann, gloss in card_lexicon_texts(c):
             if c["type"] == "teach":
                 outcome_kind, issue = "expose", None

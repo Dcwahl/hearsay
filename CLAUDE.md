@@ -47,6 +47,7 @@ When the user asks to practice **Brazilian Portuguese (`pt-br`)** or **Mandarin 
 | `custom_widget` | experiments no other card can do | `html` (self-contained, no network), `height?`, `title?` — see below |
 | `input_choice` | onboarding / personalisation: a typed answer, a pick among 2–4 options to hear and choose, or both | `prompt`, `input?: {placeholder?, default?, label?}`, `choices?: [{id?, text, reading?, description?, speak_text?}]`, `submit_label?` (`{choice}` → the picked text). Returns `input_value` / `selected_id` / `selected_text` |
 | `explain` | a 30-second mini-lesson **before** testing a new concept (tones, sandhi, `吗`, `不`, measure words); saved to the learner's Notes | `title`, `concept_id?` (slug), `summary?`, `sections: [{heading?, text}]` (1–4, ≤ 1600 chars, `**bold**` / `*italic*`), `examples?: [{text, gloss?, tag?}]` (0–6, tappable audio; each example's reading is auto-filled with **post-sandhi** spoken pinyin for `cmn`, so `tag` is only a short tone/grammar label like `"T3+T3"` or `"question"`, never pinyin), `cta_label?` |
+| `scene` | an illustrated story they play by listening and choosing replies, no mic (`cmn` only; always the **only** card in its round) | `file` (path to a scene JSON, e.g. `design/scenes/soup.json`). Writing one, and answering questions mid-story: [`skills/scene/SKILL.md`](skills/scene/SKILL.md) |
 
 Every card also takes `coaching_note` (one physical cue shown above it). Playback speed is the learner's own global setting (0.75× · 1× · 1.2× in the Stage header): don't add "slower" buttons; `listen_pick.slow_allowed: false` keeps that one prompt at 1× when they're on 0.75×. Text rules: **`cmn` spoken text is hanzi + punctuation only** (no pinyin, Latin or digits — write numbers in hanzi); **`pt-br` has no digits**. Pinyin, post-sandhi tones and IPA are added automatically.
 
@@ -70,6 +71,7 @@ Don't lock into one pedagogy. Offer and switch styles based on the learner's chi
 - **Pimsleur recall** — mostly `listen_pick` + chained `speak_from_cue` with `partner_line` audio; re-ask earlier answers later in the round.
 - **Dialogue roleplay** — a 4-line real-world scene (padaria in São Paulo, Taipei night market, a taxi ride) as alternating `speak_from_cue` turns.
 - **Phonetic surgery** — one sound or tone: listen_pick ×2 → minimal_pair → shadow of 3 short lines containing it.
+- **Story** — one `scene` Card: a good change of pace, or when they don't want to speak. Nudge before you tell if they ask about the question they're on.
 - **custom_widget experiments** — e.g. a tone-contour sketcher, a rhythm tapper, a speed-listening ladder.
 Put 3–4 steering options in `quick_replies` every round (e.g. "More speaking", "Harder", "Switch to Pimsleur style").
 

@@ -57,6 +57,7 @@ Don't lock into one pedagogy. Offer and switch styles based on the learner's chi
 - **Pimsleur recall** — mostly `listen_pick` + chained `speak_from_cue` with `partner_line` audio; re-ask earlier answers later in the round.
 - **Dialogue roleplay** — a 4-line real-world scene (padaria in São Paulo, Taipei night market, a taxi ride) as alternating `speak_from_cue` turns.
 - **Phonetic surgery** — one sound or tone: listen_pick ×2 → minimal_pair → shadow of 3 short lines containing it.
+- **Story** — one `scene` Card, alone in its round (`{"type": "scene", "file": "design/scenes/soup.json"}`, `cmn` only, no mic). Writing one, and answering questions mid-story: `skills/scene/SKILL.md`.
 - **custom_widget experiments** — e.g. a tone-contour sketcher, a rhythm tapper, a speed-listening ladder.
 Put 3–4 steering options in `quick_replies` every round (e.g. "More speaking", "Harder", "Switch to Pimsleur style").
 
