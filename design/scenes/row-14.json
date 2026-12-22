@@ -1,0 +1,65 @@
+{
+  "title": "Row 14",
+  "new_words": [{"text": "哪里", "gloss": "where"}, {"text": "我们", "gloss": "we, us"}],
+  "glosses": {"飞机": "airplane", "鸡蛋": "egg", "糖": "candy, sugar", "去": "to go", "很好": "very good", "要": "to want", "吗": "makes it a yes/no question"},
+  "readings": {"谢谢": "xièxie"},
+  "names": {"台北": "Taipei", "上海": "Shanghai"},
+  "cast": {
+    "auntie": {"name": "Window seat", "voice": "female"},
+    "hat": {"name": "Yellow hat", "voice": "male2"},
+    "hats": {"name": "All the hats", "voice": ["male2", "female2", "male3", "female"]},
+    "crew": {"name": "Flight attendant", "voice": "female2"}
+  },
+  "picture": {"svg": "@row-14.svg", "alt": "Inside a plane: a woman in the window seat with a large bag, and rows of seats behind her", "start": []},
+  "beats": [
+    {"beat": "narrate", "text": "Row 14, middle seat. The {飞机} hasn’t moved yet. The woman by the window has already unpacked her slippers, her lunch, and a bag that seems to go down further than it should."},
+    {"beat": "line", "who": "auntie", "text": "你好！"},
+    {"beat": "choice", "options": [{"text": "你好！"}]},
+    {"beat": "narrate", "text": "She looks you over. You can tell from her face that you look underfed."},
+    {"beat": "line", "who": "auntie", "text": "要糖吗？"},
+    {"beat": "choice", "options": [
+      {"text": "要，谢谢！", "then": [{"beat": "narrate", "text": "One sweet. Then, before you’ve unwrapped it, another."}]},
+      {"text": "我很好。", "then": [
+        {"beat": "line", "who": "auntie", "text": "很好！"},
+        {"beat": "narrate", "text": "She’s delighted that you’re very well, and gives you two sweets to keep it that way."}]}]},
+    {"beat": "picture", "show": ["candy"]},
+    {"beat": "narrate", "text": "The bag rustles again."},
+    {"beat": "line", "who": "auntie", "text": "要鸡蛋吗？"},
+    {"beat": "choice", "options": [
+      {"text": "要，谢谢！", "then": [{"beat": "narrate", "text": "It’s boiled, and still warm. You decide not to wonder how."}]},
+      {"text": "谢谢，再见！", "then": [{"beat": "narrate", "text": "You’re belted into the seat next to hers. She laughs until she has to hold the armrest, then peels you the egg anyway."}]}]},
+    {"beat": "picture", "show": ["candy", "egg"]},
+    {"beat": "narrate", "text": "You’re family now, so she has a question. {哪里} means “where”.", "next": "Chew, then listen"},
+    {"beat": "line", "who": "auntie", "text": "你去哪里？"},
+    {"beat": "build", "prompt": "Tell her you’re going to Taipei.", "tiles": ["去", "鸡蛋", "台北", "我", "哪里", "糖"], "answer": "我去台北",
+      "reactions": {
+        "我去鸡蛋": [{"beat": "narrate", "text": "“I’m going to egg.” She nods slowly and gives you another egg."}],
+        "我去糖": [{"beat": "narrate", "text": "“I’m going to candy.” Aren’t we all. She waits for the name of a city."}],
+        "我去哪里": [{"beat": "narrate", "text": "“Where am I going?” It’s a big question for row 14. She pats your arm and waits for a smaller answer."}]},
+      "otherwise": [{"beat": "narrate", "text": "She tilts her head. Start with who, then “go”, then the place."}],
+      "rescue": [{"beat": "narrate", "text": "She taps the boarding pass sticking out of your pocket, and you read it out."}],
+      "then": [{"beat": "narrate", "text": "She stops chewing."}]},
+    {"beat": "line", "who": "auntie", "text": "我去上海。", "hidden": true},
+    {"beat": "choice", "prompt": "Where is she going?", "options": [
+      {"label": "Shanghai", "then": [{"beat": "narrate", "text": "{上海}. A lovely city, and nowhere near the one on your ticket."}]},
+      {"label": "Taipei, like you", "then": [{"beat": "narrate", "text": "If only. That was {上海}, which is nowhere near the city on your ticket."}]}]},
+    {"beat": "narrate", "text": "She’s probably confused. You’ll just check with somebody else.", "next": "Turn around"},
+    {"beat": "picture", "show": ["candy", "egg", "hats"]},
+    {"beat": "narrate", "text": "Rows 15 to 18 are all wearing the same yellow hat. You ask the nearest one."},
+    {"beat": "choice", "options": [{"text": "你去哪里？"}]},
+    {"beat": "line", "who": "hat", "text": "我去上海。"},
+    {"beat": "line", "who": "hats", "text": "我们去上海！"},
+    {"beat": "narrate", "text": "{我们} means “we”, and there are twenty-six of them. Somebody is on the wrong plane, and the numbers aren’t on your side.", "next": "Press the call button"},
+    {"beat": "picture", "show": ["candy", "egg", "hats", "crew"]},
+    {"beat": "narrate", "text": "A flight attendant appears and makes an announcement, slowly, to the whole cabin."},
+    {"beat": "line", "who": "crew", "text": "你好！我们去台北。", "hidden": true},
+    {"beat": "choice", "prompt": "So who’s on the wrong plane?", "options": [
+      {"label": "Me", "then": [{"beat": "narrate", "text": "You’re halfway out of your seatbelt when you hear it again in your head: {我们去台北}. *We’re* going to Taipei. You sit back down."}]},
+      {"label": "Everybody else", "then": [{"beat": "narrate", "text": "{我们去台北}. Twenty-six yellow hats turn to look at one another."}]}]},
+    {"beat": "narrate", "text": "Nobody moves for a while. Then the woman by the window shrugs and reaches back into her bag."},
+    {"beat": "line", "who": "auntie", "text": "很好！我去台北！"},
+    {"beat": "line", "who": "auntie", "text": "要鸡蛋吗？"},
+    {"beat": "choice", "options": [{"text": "要，谢谢！"}]}
+  ],
+  "end": {"title": "You’re on the right plane."}
+}

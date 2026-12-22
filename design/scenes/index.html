@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearsay scenes</title>
+<!-- Generated data: run `.venv/bin/python scripts/build_scenes.py` after editing a scene. Opens straight from disk. -->
+<script src="bundle.js"></script>
+<script>document.write("<style>" + window.APP_CSS + "</style>")</script>
+<link rel="stylesheet" href="scene.css">
+<style>#picker a { text-decoration: none; }</style>
+</head>
+<body class="view-stage">
+<header class="topbar"><div class="topbar-inner" style="max-width:1120px">
+  <span class="brand"><span class="brand-mark">语</span><span class="stage-title" id="stageTitle"></span></span>
+  <span style="margin-left:auto;display:flex;gap:8px" id="picker"></span>
+  <button class="btn btn-sm" id="themeBtn" type="button" aria-label="Light or dark">☾</button>
+</div></header>
+<main class="stage wide"><section class="card scene-card" id="card"></section></main>
+<script src="player.js"></script>
+</body>
+</html>

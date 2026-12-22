@@ -1,0 +1,67 @@
+{
+  "title": "Soup, in the dark",
+  "new_words": [{"text": "要", "gloss": "to want"}, {"text": "吗", "gloss": "turns a sentence into a yes/no question"}],
+  "glosses": {"飞机": "airplane", "银行": "bank", "鸡蛋": "egg", "我叫": "my name is", "吃糖": "eat candy", "糖": "candy, sugar", "汤": "soup", "卖": "to sell", "姐姐": "big sister", "很好": "very good", "好吃": "tasty"},
+  "readings": {"谢谢": "xièxie", "姐姐": "jiějie"},
+  "names": {"小美": "Xiaomei, a name", "迭戈": "your name"},
+  "cast": {"mei": {"name": "小美", "voice": "female"}, "sis": {"name": "姐姐", "voice": "female2"}},
+  "picture": {"svg": "@soup.svg", "alt": "A rainy alley at night with two food stalls side by side", "night": true, "start": ["lamps"]},
+  "beats": [
+    {"beat": "narrate", "text": "Taipei, eleven at night, raining. You got off the {飞机} nine hours ago and have eaten one packet of crackers since."},
+    {"beat": "narrate", "text": "The {银行} on the corner is shut. So is everything else, except two food stalls at the end of the alley.", "next": "Walk over"},
+    {"beat": "picture", "show": ["gloom"]},
+    {"beat": "narrate", "text": "You’re close enough to smell something good when, with a *clunk*, the power goes out. The whole street. You never got to read either sign."},
+    {"beat": "narrate", "text": "Then, from somewhere around your elbow:"},
+    {"beat": "line", "who": "mei", "as": "A voice in the dark", "text": "你好！"},
+    {"beat": "line", "who": "mei", "as": "A voice in the dark", "text": "我叫小美。"},
+    {"beat": "narrate", "text": "The voice waits. It seems to be your turn."},
+    {"beat": "choice", "options": [
+      {"text": "我叫迭戈。", "then": [{"beat": "line", "who": "mei", "text": "你好，迭戈！"}]},
+      {"text": "再见！", "then": [
+        {"beat": "narrate", "text": "You’ve said goodbye to someone you met four seconds ago. There’s a delighted cackle in the dark. The voice doesn’t leave. You try again."},
+        {"beat": "line", "who": "you", "text": "我叫迭戈。"},
+        {"beat": "line", "who": "mei", "text": "你好，迭戈！"}]}]},
+    {"beat": "picture", "show": ["gloom", "torch"]},
+    {"beat": "narrate", "text": "Your stomach growls loudly enough to count as a reply. A flashlight clicks on. It swings to the stall on the left, then back to the one {小美} is standing at.", "next": "Listen"},
+    {"beat": "line", "who": "mei", "text": "姐姐卖汤。", "hidden": true},
+    {"beat": "line", "who": "mei", "text": "我卖糖。", "hidden": true},
+    {"beat": "choice", "prompt": "You want soup. Who has it?", "hint": "Soup stays high and flat. Candy climbs. Replay either line as often as you like.", "options": [
+      {"label": "The big sister, on the left", "then": [
+        {"beat": "narrate", "text": "You turn left, toward the {汤}. Behind you {小美} sighs, a {糖} seller who has lost another customer to dinner."}]},
+      {"label": "The voice, right here", "then": [
+        {"beat": "narrate", "text": "You hold out a hand. Something small lands in it, wrapped in paper. You eat it. It’s wonderful. It’s also {糖}, and you’re exactly as hungry as before."},
+        {"beat": "line", "who": "mei", "text": "姐姐卖汤！"},
+        {"beat": "narrate", "text": "The flashlight swings left again, with some emphasis."}]}]},
+    {"beat": "picture", "show": ["gloom", "torch", "goods"]},
+    {"beat": "narrate", "text": "Up close there’s a gas flame, a pot, and the shape of someone holding a ladle."},
+    {"beat": "line", "who": "sis", "text": "你好！要汤吗？"},
+    {"beat": "narrate", "text": "The ladle hovers. You’ve never heard {要} before, but you have a guess, and the guess is *yes*."},
+    {"beat": "choice", "options": [{"text": "要，谢谢！"}]},
+    {"beat": "narrate", "text": "Soup happens. Then the ladle points at a bowl of something round and pale."},
+    {"beat": "line", "who": "sis", "text": "要鸡蛋吗？"},
+    {"beat": "choice", "options": [
+      {"text": "要，谢谢！", "then": [{"beat": "narrate", "text": "In goes the egg.", "next": "Eat"}]},
+      {"text": "我很好。", "then": [
+        {"beat": "narrate", "text": "You meant “I’m good,” as in *no thanks*. What you said was “I am very well.”"},
+        {"beat": "line", "who": "sis", "text": "很好！"},
+        {"beat": "narrate", "text": "She’s glad to hear it. You get the egg.", "next": "Eat"}]}]},
+    {"beat": "narrate", "text": "You don’t speak for some time. The ladle leans in."},
+    {"beat": "line", "who": "sis", "text": "好吃吗？"},
+    {"beat": "build", "prompt": "Tell her the egg is delicious.", "tiles": ["老师", "很", "鸡蛋", "好吃", "糖"], "answer": "鸡蛋很好吃",
+      "reactions": {
+        "老师很好吃": [{"beat": "narrate", "text": "Silence. You’ve announced that the teacher is delicious. The ladle is withdrawn to a safe distance."}],
+        "糖很好吃": [{"beat": "narrate", "text": "From the next stall, a whoop of triumph. From behind the soup, nothing at all. Perhaps mention something that’s *in* the bowl."}],
+        "很好吃": [{"beat": "narrate", "text": "She nods. Obviously. But *what* is? Put the food first."}]},
+      "otherwise": [{"beat": "narrate", "text": "The ladle tilts, like a dog hearing a new word. Food first, then “very”, then “tasty”."}],
+      "rescue": [{"beat": "narrate", "text": "{小美} leans over and whispers the answer in your ear."}],
+      "then": [{"beat": "line", "who": "sis", "text": "谢谢！"}, {"beat": "narrate", "text": "You can hear the smile.", "next": "Finish your soup"}]},
+    {"beat": "picture", "show": ["lamps", "goods", "signs", "people"]},
+    {"beat": "narrate", "text": "*Clunk.* The lights come back, and so do the signs: {汤} on the left, {糖} on the right."},
+    {"beat": "narrate", "text": "{小美}, whom you had put at about nine years old, is about seventy. Her {姐姐} is older still, and already ladling soup for somebody else."},
+    {"beat": "line", "who": "mei", "text": "吃糖！"},
+    {"beat": "narrate", "text": "She folds a sweet into your hand. This doesn’t appear to be a question."},
+    {"beat": "choice", "options": [{"text": "谢谢！再见！"}]},
+    {"beat": "line", "who": "mei", "text": "再见！"}
+  ],
+  "end": {"title": "You bought dinner in the dark."}
+}

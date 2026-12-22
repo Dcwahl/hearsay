@@ -1,0 +1,75 @@
+{
+  "title": "First class",
+  "new_words": [{"text": "是", "gloss": "to be: am, is, are"}, {"text": "不", "gloss": "not"}],
+  "glosses": {"鸡蛋": "egg", "我叫": "my name is", "老师": "teacher", "姐姐": "big sister", "很好": "very good"},
+  "readings": {"谢谢": "xièxie", "姐姐": "jiějie"},
+  "names": {"迭戈": "your name"},
+  "cast": {
+    "class": {"name": "Everyone", "voice": ["female", "male", "female2", "male3"]},
+    "man": {"name": "Second row", "voice": "male2"},
+    "teacher": {"name": "老师", "voice": "female2"}
+  },
+  "picture": {"svg": "@first-class.svg", "alt": "A small classroom seen from the front, with eleven people at desks looking at you", "start": ["quiet", "back"]},
+  "beats": [
+    {"beat": "narrate", "text": "Monday, your first Mandarin class. You’re early, which never happens, so you stand near the whiteboard and try to look relaxed."},
+    {"beat": "narrate", "text": "Eleven people file in, sit down and open their notebooks. Then all eleven look up at you.", "next": "Oh no"},
+    {"beat": "picture", "show": ["chant", "back"]},
+    {"beat": "line", "who": "class", "text": "你好！"},
+    {"beat": "choice", "options": [
+      {"text": "你好！", "then": [{"beat": "narrate", "text": "Eleven pencils move. They’re writing it down."}]},
+      {"text": "再见！", "then": [
+        {"beat": "line", "who": "class", "text": "再见！"},
+        {"beat": "narrate", "text": "They repeat it beautifully. Nobody leaves. Somebody underlines it."}]}]},
+    {"beat": "picture", "show": ["quiet", "back"]},
+    {"beat": "narrate", "text": "It dawns on you that you’re standing exactly where a teacher would stand. Best to say something normal.", "next": "Say something normal"},
+    {"beat": "choice", "options": [
+      {"text": "我叫迭戈。", "then": [
+        {"beat": "picture", "show": ["chant", "back"]},
+        {"beat": "line", "who": "class", "text": "我叫迭戈！"},
+        {"beat": "narrate", "text": "There are now twelve people in the room called {迭戈}."}]},
+      {"text": "我很好。", "then": [
+        {"beat": "picture", "show": ["chant", "back"]},
+        {"beat": "line", "who": "class", "text": "我很好！"},
+        {"beat": "narrate", "text": "Good. Everyone is very well."}]}]},
+    {"beat": "picture", "show": ["quiet", "back", "hand"]},
+    {"beat": "narrate", "text": "A hand goes up in the second row. You’ll need one new word: {是} means “am”, “is” or “are”.", "next": "Take the question"},
+    {"beat": "line", "who": "man", "text": "你是老师吗？", "hidden": true},
+    {"beat": "choice", "prompt": "What does he want to know?", "options": [
+      {"label": "Whether you’re the teacher", "then": [{"beat": "narrate", "text": "He does. So does everyone else, judging by the leaning."}]},
+      {"label": "Whether you’re well", "then": [{"beat": "narrate", "text": "That would have been kind. This is worse: he’s asking if you’re the {老师}."}]}]},
+    {"beat": "narrate", "text": "Time to clear this up. {不} means “not”, and it goes right in front of {是}."},
+    {"beat": "build", "prompt": "Tell them you’re not the teacher.", "tiles": ["老师", "我", "鸡蛋", "是", "姐姐", "不"], "answer": "我不是老师",
+      "reactions": {
+        "我是老师": [{"beat": "picture", "show": ["chant", "back"]}, {"beat": "line", "who": "class", "text": "我是老师！"},
+          {"beat": "narrate", "text": "Wonderful. Now there are twelve teachers and no students. You left out the {不}."}],
+        "我不是鸡蛋": [{"beat": "picture", "show": ["chant", "back"]}, {"beat": "line", "who": "class", "text": "我不是鸡蛋！"},
+          {"beat": "narrate", "text": "Eleven people solemnly declare that they are not eggs. True, but not the point."}],
+        "我是鸡蛋": [{"beat": "picture", "show": ["chant", "back"]}, {"beat": "line", "who": "class", "text": "我是鸡蛋！"},
+          {"beat": "narrate", "text": "“I am an egg,” says the room, with real feeling."}],
+        "我不是姐姐": [{"beat": "picture", "show": ["chant", "back"]}, {"beat": "line", "who": "class", "text": "我不是姐姐！"},
+          {"beat": "narrate", "text": "One woman in the front row looks troubled. She has two little brothers."}]},
+      "otherwise": [{"beat": "narrate", "text": "Eleven foreheads wrinkle. Start with {我}, then “not”, then “am”."}],
+      "rescue": [{"beat": "narrate", "text": "The man in the second row takes pity and holds up his notebook. You read it aloud."}],
+      "then": [
+        {"beat": "picture", "show": ["chant", "back"]},
+        {"beat": "line", "who": "class", "text": "我不是老师！"},
+        {"beat": "narrate", "text": "Loud, clear, flawless. They’ve never sounded more like a class.", "next": "Give up"}]},
+    {"beat": "picture", "show": ["quiet", "back"]},
+    {"beat": "narrate", "text": "In the back row, a woman with a cup of tea puts down her pen. She’s been there the whole time.", "next": "Oh"},
+    {"beat": "picture", "show": ["quiet", "front"]},
+    {"beat": "line", "who": "teacher", "text": "很好！"},
+    {"beat": "narrate", "text": "She walks to the front and stands beside you. It’s her classroom. It’s been her classroom for nineteen years."},
+    {"beat": "line", "who": "teacher", "text": "我是老师。"},
+    {"beat": "narrate", "text": "Nobody repeats it. They all look at you, to see if they should."},
+    {"beat": "choice", "options": [
+      {"text": "老师，你好！", "then": [
+        {"beat": "picture", "show": ["chant", "front"]},
+        {"beat": "line", "who": "class", "text": "老师，你好！"},
+        {"beat": "narrate", "text": "Perfect unison. She writes something in her notebook and underlines it twice. You go and find a chair."}]},
+      {"text": "谢谢，再见！", "then": [
+        {"beat": "picture", "show": ["chant", "front"]},
+        {"beat": "line", "who": "class", "text": "谢谢，再见！"},
+        {"beat": "narrate", "text": "Perfect unison. She steps between you and the door, and points to an empty chair."}]}]}
+  ],
+  "end": {"title": "You taught a class."}
+}
