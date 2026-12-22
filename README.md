@@ -1,33 +1,69 @@
 # Hearsay
 
-**A language tutor that runs on your laptop and the AI subscription you already have.** An LLM plans each
-session from what you know; local models listen to how you say it. (Formerly *Pronunciation Loop*; the
-folder and the MCP server still use `pronunciation-loop`.)
+**A Mandarin and Brazilian Portuguese tutor that runs on your laptop, taught by the AI coding assistant you
+already have.** It remembers which words you've met, plans each round around them, and answers your questions
+while you practice. You stay in the browser the whole time.
 
-Under the hood: local, ~$0 real-time pronunciation + tone grading for **Mandarin (`cmn`)** and **Brazilian
-Portuguese (`pt-br`)**. Hold Space, say the phrase, get a phone-by-phone diff, Mandarin tone
-grades and a pitch overlay ~100–200 ms after you let go. v2 adds **lesson decks** (7 card
-types: teach, listen-and-pick, chunk building, shadowing, speaking from memory, blind minimal
-pairs, sandboxed custom widgets) and an in-browser **Coach Bar**: an LLM coach attached over MCP
-builds each round from your results and you never leave the browser. Phase 1 rebuilds the page as
-one **Stage** (Paper Press design, light/dark), adds an `input_choice` Card, and a persistent
-**Lexicon** (Leitner review) + starter **Spine** the Tutor reads at session start. Phase 1B adds an
-`explain` Card (a 30-second concept mini-lesson saved to **Lexicon → Notes**), one global playback
-speed (0.75× · 1× · 1.2×) and level-aware novice pacing. Phase 1C adds **Home Base** (a calm
-Tea Table desk you land on and return to after each round) and the **Paper Trail** (the Spine as a
-winding path). See `CHARTER.md`, `SPEC.md` / `SPEC_V2.md` / `SPEC_PHASE1.md` / `SPEC_PHASE1B.md` /
-`SPEC_PHASE1C.md`.
+![The end of a story called Row 14: a grandmother with a bag, a flight attendant and rows of children in yellow hats on a plane, next to a short Mandarin conversation](docs/story.png)
 
-## Run
+## What you can do
+
+- **Play a story.** Short illustrated scenes, told in English with the Mandarin woven in and built from words
+  you've already met. What you hear decides what you do next, and a wrong answer is a joke or a consequence,
+  not a buzzer. Headphones only, no mic. Three come with the app, and the tutor can write new ones.
+- **Practice a round.** Four to eight short Cards: hear new phrases, pick what you heard, build sentences,
+  say them out loud, recall them from memory.
+- **Ask anything, any time.** Type "slower?", "why is it 吗?" or "let's order coffee" without leaving the
+  page. Mid-story, the tutor is told to nudge you before it gives the answer away.
+- **Keep what you learn.** Every word lands in your Lexicon with spaced review, and the next session starts
+  from what's due or shaky.
+- **Get your pronunciation checked.** Hold Space and speak: a model on your laptop marks the sounds and tones
+  that were off, usually in under 200 ms on Apple Silicon.
+
+Stories are Mandarin only for now; everything else works in both languages.
+
+## Set it up
+
+You need:
+
+- a Mac with [Homebrew](https://brew.sh) (built and tested only on Apple Silicon)
+- [uv](https://docs.astral.sh/uv/) and espeak-ng: `brew install uv espeak-ng`
+- an AI assistant that can use MCP tools. It's built around [Claude Code](https://claude.com/claude-code);
+  others are covered [below](#connect-an-llm-coach-mcp).
 
 ```bash
-./run.sh                      # = .venv/bin/python server.py  (creates .venv via uv on first run)
-open http://127.0.0.1:8787
+git clone https://github.com/Dcwahl/hearsay.git
+cd hearsay
+./run.sh          # the first start installs everything and downloads a 1.2 GB speech model
 ```
 
-First start downloads `facebook/wav2vec2-xlsr-53-espeak-cv-ft` (~1.2 GB). Needs Homebrew
-`espeak-ng` (`/opt/homebrew/lib/libespeak-ng.dylib`) and network access for reference audio
-(free `edge-tts`, cached in `cache/` after the first fetch).
+Leave that running and open <http://127.0.0.1:8787>. In a second terminal, in the same folder:
+
+```bash
+claude            # then type: start
+```
+
+The first session asks your name and level and helps you pick a Chinese name. After a few rounds, ask for a
+story: they only use words you've met, so a brand-new learner has to earn the first one.
+
+With no assistant connected you can still play the built-in demo rounds and review your own words.
+
+## What leaves your laptop
+
+- **Your voice doesn't.** Recordings are scored and stored locally.
+- **Text to be spoken** goes to Microsoft's free Edge text-to-speech service the first time each line is
+  needed, then plays from a local cache.
+- **Your tutor** (Claude, or whichever assistant you connect) sees your messages, results and word list.
+
+Your progress lives in `data/learner.db` and never enters git.
+
+---
+
+The rest of this file is reference: how the pages work, the tutor's tools, tests and the scoring model.
+`CHARTER.md` has the thinking behind the product, and the `SPEC*.md` files record how it was built. The
+project used to be called *Pronunciation Loop*, and its MCP server still is.
+
+## The pages
 
 In the browser you land on **Home Base**: a desk scene (your latest solid word in the notebook,
 which opens the Lexicon; your name stamp; a teacup, espresso cup or a keepsake your Tutor drew;
@@ -71,7 +107,8 @@ only moves the box when the item is due, so drilling it again the same day doesn
 | `get_recent_attempts`, `get_phoneme_weaknesses`, `push_shadowing_drill`, `push_minimal_pair` | v1, unchanged |
 
 Tutor playbooks: `skills/onboard/SKILL.md` (first session: name + level → pick a Chinese name by ear →
-warm-up; novices get the tones `explain` Card and 2–4 syllable shadows first) and `skills/daily-loop/SKILL.md` (due/shaky review + next Spine chunks in one 5–6 Card deck).
+warm-up; novices get the tones `explain` Card and 2–4 syllable shadows first), `skills/daily-loop/SKILL.md` (due/shaky review + next Spine
+chunks in one 5–6 Card deck) and `skills/scene/SKILL.md` (writing a story, and answering questions during one).
 
 The loop: `push_deck_and_wait` → `still_working` (40 s, under the MCP call timeout; carries what
 you did since the coach last checked and how long you've been idle) → `wait_for_learner` … →
@@ -82,11 +119,14 @@ Validation errors come back as one list naming each card, field and offending te
 can name a `focus` word that must be right for the card to pass (checked against native audio when
 the deck is pushed). `CLAUDE.md` is the coach playbook.
 
-Claude Code — already configured for this folder via `.mcp.json`, or globally:
+Claude Code — already configured via `.mcp.json`: start `claude` in the project's main folder (not a subfolder)
+and approve the `pronunciation-loop` server when asked. Or add it globally:
 
 ```bash
 claude mcp add pronunciation-loop -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"
 ```
+
+Codex — `.codex/config.toml` has the entry, used once you trust the project; start `codex` in the main folder.
 
 Claude Desktop / `agy` (`mcpServers` block of their config):
 
@@ -94,8 +134,8 @@ Claude Desktop / `agy` (`mcpServers` block of their config):
 {
   "mcpServers": {
     "pronunciation-loop": {
-      "command": "/ABSOLUTE/PATH/pronunciation-loop/.venv/bin/python",
-      "args": ["/ABSOLUTE/PATH/pronunciation-loop/mcp_server.py"]
+      "command": "/ABSOLUTE/PATH/hearsay/.venv/bin/python",
+      "args": ["/ABSOLUTE/PATH/hearsay/mcp_server.py"]
     }
   }
 }
@@ -254,14 +294,19 @@ scoring, or typing to the Tutor). Python changes still need a server restart.
 * `deck.py` — v2 deck schema: validation, annotation, TTS pre-warm list, compact results for the coach
 * `drills/demo_decks.json` — the 3 built-in demo decks
 * `web/` — `index.html` (Paper Press tokens, styles, Stage shell), `core.js` (mic, playback,
-  scoring, tiles / verdict / cue / Inspect helpers), `deck.js` (Card runner, 8 Cards, widget bridge,
-  summary, welcome), `coach.js` (Tutor Bar), `lexicon.js` (Lexicon & Spine drawer), `main.js`
+  scoring, tiles / verdict / cue / Inspect helpers), `deck.js` (Card runner, 10 Cards, widget bridge,
+  summary), `scene.js` + `scene.css` (the story player), `home.js` (Home Base, Trail), `coach.js` (Tutor Bar), `lexicon.js` (Lexicon & Spine drawer), `main.js`
   (theme, ⚙ settings, keyboard guard, SSE, boot)
 * `lexicon.py` — learner store (SQLite): Leitner scheduling, auto-capture, `state()` briefing
 * `spines/cmn_starter.json` — Mandarin Survival Spine: 8 clusters, 111 hanzi chunks with reading + gloss
-* `skills/` — Tutor playbooks (`onboard`, `daily-loop`)
+* `scene.py` — story format, validation and vocabulary check; `design/scenes/` — the three finished stories
+* `skills/` — Tutor playbooks (`onboard`, `daily-loop`, `scene`)
 * `recordings/session/coach_state.json` — pushed decks, per-card progress and the coach chat
   (survives restarts and reloads; delete it to start fresh)
 * `engine/audio.py` — decode / trim / WAV helpers; `engine/score.py` — Engine A+B orchestration
 * `engine/tone_model.json` — fitted tone prototypes (regenerate with `scripts/tune_tones.py`)
 * `recordings/latest/` — every take (`.wav` + full `.json`); `cache/` — TTS, references, reports
+
+## License
+
+[MIT](LICENSE)

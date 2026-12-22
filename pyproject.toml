@@ -1,7 +1,10 @@
 [project]
 name = "hearsay-tutor"
 version = "0.1.0"
-description = "Local real-time pronunciation + tone grading spike for Mandarin (cmn) and Brazilian Portuguese (pt-br)"
+description = "An AI language tutor for Mandarin and Brazilian Portuguese that runs on your laptop"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "torch>=2.4",

@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "pronunciation-loop": {
-      "command": "/Users/diegowahl/playground/pronunciation-loop/.venv/bin/python",
-      "args": ["/Users/diegowahl/playground/pronunciation-loop/mcp_server.py"]
+      "command": "${CLAUDE_PROJECT_DIR:-.}/.venv/bin/python",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/mcp_server.py"]
     }
   }
 }
